@@ -24,23 +24,27 @@ let toastTimer;
 const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); };
 
 /* ---------- data ---------- */
-const byId = Object.fromEntries(SONGS.map(s => [s.id, s]));
-SONGS.forEach((s, i) => {
+let byId = {}, SAINT_LIST = [];
+function prep(s) {
   const p = s.t.split('||').map(x => x.trim()).filter(Boolean);
-  s.main = p[0] || ('Hymn ' + (i + 1));
+  s.main = p[0] || ('Hymn ' + s.id.replace(/\D/g, ''));
   s.sub = p.slice(1).join(' · ');
   s.q = s.t.toLowerCase();
-  s.topics = [];
-});
-Object.keys(TOPICS).forEach(k => SONGS.forEach(s => { if (TOPICS[k][1].test(s.t)) s.topics.push(k); }));
+  s.topics = Object.keys(TOPICS).filter(k => TOPICS[k][1].test(s.t));
+}
 const saintCount = k => SONGS.filter(s => s.topics.includes(k)).length;
-const SAINT_LIST = SAINTS.filter(([k]) => TOPICS[k] && saintCount(k) > 0);
+function rebuild() {
+  SONGS.forEach(prep);
+  byId = Object.fromEntries(SONGS.map(s => [s.id, s]));
+  SAINT_LIST = SAINTS.filter(([k]) => TOPICS[k] && saintCount(k) > 0);
+}
+rebuild();
 const thumb = s => 'https://i.ytimg.com/vi/' + encodeURIComponent(s.v) + '/mqdefault.jpg';
 const art = s => s.b ? 'b/' + s.id + '.jpg' : thumb(s);
 
 /* ---------- saved + recent ---------- */
-let favs = new Set(store.get('favs', []).filter(id => byId[id]));
-let recent = store.get('recent', []).filter(id => byId[id]);
+let favs = new Set(store.get('favs', []));
+let recent = store.get('recent', []);
 const saveFavs = () => store.set('favs', [...favs]);
 function setFav(b) {
   const id = b.dataset.id, on = favs.has(id), s = byId[id];
@@ -144,7 +148,7 @@ views.home = v => {
     const a = el('a', 'av'); a.href = '#/saint/' + k; a.append(img('s/' + k + '.jpg'), el('span', '', label), el('small', '', saintCount(k) + ' hymn' + (saintCount(k) === 1 ? '' : 's'))); av.append(a);
   });
   v.append(section('Browse by saint and feast', av, '#/saints'));
-  const rec = recent.slice(0, 10).map(id => byId[id]);
+  const rec = recent.slice(0, 10).map(id => byId[id]).filter(Boolean);
   if (rec.length) v.append(section('Recently played', scroller(rec)));
   const cols = SONGS.filter(s => s.c).slice(0, 10);
   if (cols.length) v.append(section('Collections', scroller(cols), '#/hymns'));
@@ -196,7 +200,7 @@ views.saint = v => {
 
 views.saved = v => {
   v.replaceChildren();
-  const ids = [...favs].reverse().map(id => byId[id]);
+  const ids = [...favs].reverse().map(id => byId[id]).filter(Boolean);
   if (!ids.length) { v.append(empty('saved', 'Tap the heart on any hymn to save it here.')); return; }
   v.append(el('p', 'count', ids.length + ' saved'));
   const list = el('div', 'list'); v.append(list); listInto(list, ids, '');
@@ -329,5 +333,28 @@ document.addEventListener('click', e => {
 document.documentElement.style.setProperty('--lyr', store.get('lyr', 1.2) + 'rem');
 applyTheme();
 render();
+
+/* ---------- daily video list (videos.json is kept up to date by the GitHub Action) ---------- */
+async function syncVideos() {
+  try {
+    const r = await fetch('videos.json', { cache: 'no-cache' });
+    if (!r.ok) return;
+    const list = await r.json();
+    if (!Array.isArray(list)) return;
+    const have = new Map(SONGS.map(s => [s.v, s]));
+    const fresh = []; let filled = false;
+    list.forEach(x => {
+      if (!x || !x.id || !x.title) return;
+      const s = have.get(x.id);
+      if (s) { if (!s.t.trim()) { s.t = x.title; filled = true; } }
+      else if (!fresh.some(f => f.v === x.id)) fresh.push({ id: 'v' + x.id, v: x.id, t: x.title, d: x.dur || '', c: /ስብስብ|collection/i.test(x.title) ? 1 : 0 });
+    });
+    if (!fresh.length && !filled) return;
+    SONGS.unshift(...fresh);
+    rebuild();
+    if (route.name !== 'play') { render(); if (fresh.length) toast(fresh.length + ' new hymn' + (fresh.length === 1 ? '' : 's')); }
+  } catch (e) {}
+}
+syncVideos();
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
 })();
