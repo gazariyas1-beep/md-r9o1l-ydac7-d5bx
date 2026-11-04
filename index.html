@@ -160,6 +160,18 @@ h2.sec a{font-size:.88rem;font-weight:500;color:var(--accent);text-decoration:no
 .link{display:inline-block;margin-top:4px;color:var(--accent);font-weight:600;text-decoration:none}
 .foot{text-align:center;color:var(--muted);font:700 1rem var(--geez);margin:26px 0 6px}
 
+/* reading mode, offline notice, reminder */
+#offline{background:var(--chip);color:var(--ink);text-align:center;font-size:.85rem;padding:8px 14px}
+.rdbtn{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:.85rem;margin-left:auto;margin-right:8px}
+.reader{position:fixed;inset:0;z-index:60;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.rtop{position:sticky;top:0;display:flex;align-items:center;gap:6px;background:var(--navy);color:#fff;height:calc(56px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 10px 0}
+.rtop .rt1{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtop .sz button{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)}
+.rbody{max-width:720px;margin:0 auto;padding:18px 18px calc(40px + env(safe-area-inset-bottom))}
+.row2{display:flex;gap:10px;align-items:center}
+.time{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 12px;font:inherit;font-size:16px}
+.lyrics p{white-space:pre-line}
+
 /* toast */
 #toast{position:fixed;left:50%;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 16px);transform:translate(-50%,20px);background:var(--navy);color:#fff;padding:10px 18px;border-radius:999px;font-weight:500;opacity:0;pointer-events:none;transition:.25s;z-index:40;border:1px solid rgba(255,255,255,.2)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
@@ -169,6 +181,7 @@ h2.sec a{font-size:.88rem;font-weight:500;color:var(--accent);text-decoration:no
 </head>
 <body>
 <header id="bar"></header>
+<div id="offline" role="status" hidden>You’re offline. Lyrics and saved hymns still work, but videos need the internet.</div>
 <main id="view" tabindex="-1"></main>
 <nav id="tabs" aria-label="Main"></nav>
 <div id="toast" role="status" aria-live="polite"></div>

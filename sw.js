@@ -1,4 +1,4 @@
-const CACHE = 'mezmur-app-v6';
+const CACHE = 'mezmur-app-v7';
 const ROOT = new URL('./', self.registration.scope).href;
 const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 

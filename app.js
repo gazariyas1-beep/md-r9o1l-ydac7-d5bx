@@ -1,6 +1,12 @@
 (() => {
 'use strict';
 
+/* ---------- store-app hooks (inactive in the browser) ---------- */
+const Cap = window.Capacitor;
+const isNative = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
+const LN = isNative && Cap.Plugins && Cap.Plugins.LocalNotifications;
+const REMOTE = 'https://mezmurdebterapp.gazariyas1.workers.dev/';   // the live site; the store apps read the daily video list from here
+
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
@@ -146,11 +152,19 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyThe
 /* ---------- screens ---------- */
 const views = {};
 let ctx = null, syncing = true;
+function hymnOfDay(d = new Date()) {
+  const pool = SONGS.filter(s => LYRICS[s.id] && !s.c);
+  if (!pool.length) return null;
+  const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  return pool[((day % pool.length) + pool.length) % pool.length];
+}
 let hq = '', hf = 'all';
 
 views.home = v => {
   const verse = el('div', 'verse'); verse.append(el('p', '', 'ይህችን መዝሙር ለእናንተ ጻፉ'), el('small', '', 'Deuteronomy 31:19'));
   v.append(verse, slot(false));
+  const hd = hymnOfDay();
+  if (hd) { const box = el('div', 'list ctxlist'); box._ids = [hd.id]; box.append(row(hd)); v.append(section('Hymn of the day', box)); }
   v.append(section('New hymns', scroller(SONGS.slice(0, 10)), '#/hymns'));
   const av = el('div', 'scroller');
   SAINT_LIST.forEach(([k, label]) => {
@@ -168,7 +182,7 @@ views.hymns = v => {
   const tools = el('div', 'tools');
   const q = el('input', 'search'); q.type = 'search'; q.placeholder = 'Search hymns'; q.value = hq; q.setAttribute('aria-label', 'Search hymns'); q.enterKeyHint = 'search'; q.autocomplete = 'off';
   const chips = el('div', 'chips');
-  [['all', 'All'], ['col', 'Collections'], ['one', 'Single hymns']].forEach(([k, label]) => {
+  [['all', 'All'], ['lyr', 'With lyrics'], ['col', 'Collections'], ['one', 'Single hymns']].forEach(([k, label]) => {
     const b = el('button', 'chip', label); b.type = 'button'; b.setAttribute('aria-pressed', hf === k);
     b.onclick = () => { hf = k; chips.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); };
     chips.append(b);
@@ -178,7 +192,7 @@ views.hymns = v => {
   v.append(tools, count, list);
   function draw() {
     const term = hq.trim().toLowerCase();
-    const hits = SONGS.filter(s => (hf === 'all' || (hf === 'col') === !!s.c) && s.q.includes(term));
+    const hits = SONGS.filter(s => (hf === 'all' || (hf === 'col' && s.c) || (hf === 'one' && !s.c) || (hf === 'lyr' && LYRICS[s.id])) && s.q.includes(term));
     count.textContent = hits.length + ' hymn' + (hits.length === 1 ? '' : 's');
     listInto(list, hits, 'No hymns match that search. Try a different word.');
   }
@@ -233,7 +247,26 @@ views.more = v => {
   v.append(g2, g4);
   const g3 = el('div', 'group'); g3.append(el('h3', '', 'Contact'), el('p', '', 'Questions or corrections to a hymn’s words? Send a message through the YouTube channel.'));
   const a = el('a', 'link', 'Open the YouTube channel'); a.href = 'https://www.youtube.com/@mezmurdebterzetewahedo'; a.target = '_blank'; a.rel = 'noopener'; g3.append(a);
-  v.append(g3, el('p', 'foot', 'ይህችን መዝሙር ለእናንተ ጻፉ'));
+  if (LN) {
+    const cfg = store.get('remind', { on: false, time: '08:00' });
+    const g5 = el('div', 'group'); g5.append(el('h3', '', 'Daily hymn reminder'), el('p', '', 'A gentle reminder each day with the hymn of the day.'));
+    const r = el('div', 'row2');
+    const sg = el('div', 'seg'); sg.style.flex = '1';
+    [[false, 'Off'], [true, 'On']].forEach(([val, label]) => {
+      const b = el('button', '', label); b.type = 'button'; b.setAttribute('aria-pressed', cfg.on === val);
+      b.onclick = async () => {
+        if (val) { try { const p = await LN.requestPermissions(); if (p.display !== 'granted') { toast('Turn on notifications for this app in your phone settings'); return; } } catch (e) { return; } }
+        cfg.on = val; store.set('remind', cfg); sg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); scheduleReminders();
+      };
+      sg.append(b);
+    });
+    const tm = el('input', 'time'); tm.type = 'time'; tm.value = cfg.time; tm.setAttribute('aria-label', 'Reminder time');
+    tm.onchange = () => { cfg.time = tm.value || '08:00'; store.set('remind', cfg); scheduleReminders(); };
+    r.append(sg, tm); g5.append(r); v.append(g5);
+  }
+  const g6 = el('div', 'group'); g6.append(el('h3', '', 'Privacy'), el('p', '', 'This app has no accounts and collects no personal information.'));
+  const pa = el('a', 'link', 'Read the privacy policy'); pa.href = 'privacy.html'; pa.target = '_blank'; pa.rel = 'noopener'; g6.append(pa);
+  v.append(g3, g6, el('p', 'foot', 'ይህችን መዝሙር ለእናንተ ጻፉ'));
 };
 
 views.play = v => {
@@ -270,7 +303,8 @@ views.play = v => {
   if (lines && lines.length) {
     const sz = el('div', 'sz');
     [['A−', -.1], ['A+', .1]].forEach(([l, d]) => { const b = el('button', '', l); b.type = 'button'; b.setAttribute('aria-label', d < 0 ? 'Smaller text' : 'Larger text'); b.onclick = () => { const n = Math.min(2, Math.max(.9, (store.get('lyr', 1.2)) + d)); store.set('lyr', n); document.documentElement.style.setProperty('--lyr', n + 'rem'); }; sz.append(b); });
-    head.append(sz);
+    const rb = el('button', 'rdbtn', 'Reading mode'); rb.type = 'button'; rb.onclick = () => openReader(s, lines);
+    head.append(rb, sz);
   }
   v.append(head);
   const ly = el('div', 'lyrics');
@@ -278,6 +312,51 @@ views.play = v => {
   else ly.append(el('p', 'muted', 'Lyrics coming soon.'));
   v.append(ly);
 };
+
+let wake = null;
+async function keepAwake(on) {
+  try {
+    if (on && navigator.wakeLock) wake = await navigator.wakeLock.request('screen');
+    else if (wake) { await wake.release(); wake = null; }
+  } catch (e) {}
+}
+function closeReader() {
+  const r = $('#reader'); if (r) r.remove();
+  document.body.style.overflow = ''; keepAwake(false);
+}
+function openReader(s, lines) {
+  closeReader();
+  const o = el('div', 'reader'); o.id = 'reader'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Reading mode');
+  const top = el('div', 'rtop');
+  const x = el('button', 'iconbtn'); x.type = 'button'; x.setAttribute('aria-label', 'Close reading mode'); x.innerHTML = svg('back'); x.onclick = closeReader;
+  const t = el('div', 'rt1', s.main);
+  const sz = el('div', 'sz');
+  [['A−', -.1], ['A+', .1]].forEach(([l, d]) => { const b = el('button', '', l); b.type = 'button'; b.setAttribute('aria-label', d < 0 ? 'Smaller text' : 'Larger text'); b.onclick = () => { const n = Math.min(2, Math.max(.9, store.get('lyr', 1.2) + d)); store.set('lyr', n); document.documentElement.style.setProperty('--lyr', n + 'rem'); }; sz.append(b); });
+  top.append(x, t, sz);
+  const body = el('div', 'rbody'), ly = el('div', 'lyrics');
+  lines.forEach(l => { const c = l.startsWith('*'); ly.append(el('p', c ? 'ch' : '', c ? l.slice(1) : l)); });
+  body.append(ly); o.append(top, body); document.body.append(o);
+  document.body.style.overflow = 'hidden'; keepAwake(true);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('#reader')) keepAwake(true); });
+
+async function scheduleReminders() {
+  if (!LN) return;
+  const cfg = store.get('remind', { on: false, time: '08:00' });
+  try {
+    const pend = await LN.getPending();
+    if (pend.notifications && pend.notifications.length) await LN.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
+    if (!cfg.on) return;
+    const [hh, mm] = cfg.time.split(':').map(Number), now = new Date(), items = [];
+    for (let i = 0; i < 30; i++) {          // the next 30 days, each with that day's hymn
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, hh, mm, 0);
+      if (d <= now) continue;
+      const s = hymnOfDay(d); if (!s) break;
+      items.push({ id: 100 + i, title: 'Hymn of the day', body: s.main, schedule: { at: d, allowWhileIdle: true } });
+    }
+    if (items.length) await LN.schedule({ notifications: items });
+  } catch (e) {}
+}
 
 async function sendShare(data) {
   if (navigator.share) {
@@ -337,7 +416,7 @@ function render() {
   const y = route.name === 'play' ? 0 : (scrolls[location.hash] || 0);
   requestAnimationFrame(() => window.scrollTo(0, y));
 }
-addEventListener('hashchange', () => { scrolls[curKey] = window.scrollY; curKey = location.hash; navCount++; render(); });
+addEventListener('hashchange', () => { closeReader(); scrolls[curKey] = window.scrollY; curKey = location.hash; navCount++; render(); });
 
 document.addEventListener('click', e => {
   const fb = e.target.closest('.fav'); if (fb) { e.preventDefault(); toggleFav(fb.dataset.id); return; }
@@ -349,6 +428,10 @@ document.addEventListener('click', e => {
 
 document.documentElement.style.setProperty('--lyr', store.get('lyr', 1.2) + 'rem');
 applyTheme();
+// Offline notice
+const offBar = $('#offline'), updOff = () => { if (offBar) offBar.hidden = navigator.onLine; };
+addEventListener('online', updOff); addEventListener('offline', updOff); updOff();
+scheduleReminders();
 // Hymns found last time show up instantly, before the network answers
 const cachedList = store.get('videosCache', null);
 if (Array.isArray(cachedList)) { const r0 = mergeVideos(cachedList); if (r0.added || r0.filled) rebuild(); }
@@ -369,7 +452,7 @@ function mergeVideos(list) {
 }
 async function syncVideos() {
   try {
-    const r = await fetch('videos.json', { cache: 'no-cache' });
+    const r = await fetch((isNative ? REMOTE : '') + 'videos.json', { cache: 'no-cache' });
     if (!r.ok) return;
     const list = await r.json();
     if (!Array.isArray(list)) return;
@@ -391,5 +474,5 @@ let lastSync = Date.now();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && Date.now() - lastSync > 6 * 3600 * 1000) { lastSync = Date.now(); syncVideos(); }
 });
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 })();
