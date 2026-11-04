@@ -1,3 +1,4 @@
+importScripts('sw-thumbs.js');
 // New-hymn alerts: lets OneSignal show notifications even when the app is closed
 try { importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js'); } catch (e) {}
 
