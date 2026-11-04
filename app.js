@@ -105,14 +105,15 @@ function img(src, fallbackHide, eager) {
   if (fallbackHide) i.onerror = () => { i.style.visibility = 'hidden'; };
   return i;
 }
-// YouTube cover at the best quality it has: full-size first, then the standard one
+// YouTube cover: 640px for cards, 480px for rows, smaller fallbacks if missing
 function ytImg(s, big, eager) {
   const i = el('img'); i.alt = ''; i.loading = eager ? 'eager' : 'lazy'; i.decoding = 'async';
-  const chain = big ? ['maxresdefault', 'sddefault', 'hqdefault'] : ['hqdefault']; let k = 0;
+  const chain = big ? ['sddefault', 'hqdefault', 'mqdefault'] : ['hqdefault', 'mqdefault']; let k = 0;
   const load = () => { i.src = 'https://i.ytimg.com/vi/' + encodeURIComponent(s.v) + '/' + chain[k] + '.jpg'; };
   i.onerror = () => { if (++k < chain.length) load(); else i.style.visibility = 'hidden'; };
   i.onload = () => { if (i.naturalWidth < 200 && k + 1 < chain.length) { k++; load(); } };   // YouTube's tiny "no picture" placeholder
   load(); return i;
+}
 }
 function thumbBox(s, big, eager) {
   const w = el('span', 'thumb'); w.append(s.b ? img(art(s), true, eager) : ytImg(s, big, eager));
