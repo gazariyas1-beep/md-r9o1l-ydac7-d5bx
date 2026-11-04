@@ -108,10 +108,13 @@ function img(src, fallbackHide, eager) {
 // YouTube cover at the best quality it has: full-size first, then the standard one
 function ytImg(s, big, eager) {
   const i = el('img'); i.alt = ''; i.loading = eager ? 'eager' : 'lazy'; i.decoding = 'async';
-  const chain = big ? ['maxresdefault', 'sddefault', 'hqdefault'] : ['hqdefault']; let k = 0;
-  const load = () => { i.src = 'https://i.ytimg.com/vi/' + encodeURIComponent(s.v) + '/' + chain[k] + '.jpg'; };
-  i.onerror = () => { if (++k < chain.length) load(); else i.style.visibility = 'hidden'; };
-  i.onload = () => { if (i.naturalWidth < 200 && k + 1 < chain.length) { k++; load(); } };   // YouTube's tiny "no picture" placeholder
+  const urls = [];
+  if (big && s.id[0] === 'v') urls.push((isNative ? REMOTE : '') + 'b/' + s.v + '.jpg');            // our own saved copy, if the daily update made one
+  (big ? ['maxresdefault', 'sddefault', 'hqdefault'] : ['hqdefault']).forEach(n => urls.push('https://i.ytimg.com/vi/' + encodeURIComponent(s.v) + '/' + n + '.jpg'));
+  let k = 0;
+  const load = () => { i.src = urls[k]; };
+  i.onerror = () => { if (++k < urls.length) load(); else i.style.visibility = 'hidden'; };
+  i.onload = () => { if (i.naturalWidth < 200 && k + 1 < urls.length) { k++; load(); } };   // YouTube's tiny "no picture" placeholder
   load(); return i;
 }
 function thumbBox(s, big, eager) {
