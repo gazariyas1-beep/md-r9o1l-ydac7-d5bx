@@ -7,6 +7,36 @@ const isNative = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());
 const LN = isNative && Cap.Plugins && Cap.Plugins.LocalNotifications;
 const REMOTE = 'https://mezmurdebterapp.gazariyas1.workers.dev/';   // the live site; the store apps read the daily video list from here
 
+/* ---------- new-hymn alerts (OneSignal) ---------- */
+const OS_ID = (window.APP_CONFIG && window.APP_CONFIG.oneSignalAppId) || '';
+const nativeOS = isNative && window.plugins && window.plugins.OneSignal;     // the store apps use OneSignal's plugin
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+const pushAvailable = !!OS_ID && (isNative ? !!nativeOS : true);
+if (OS_ID && !isNative) {
+  const sc = document.createElement('script'); sc.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js'; sc.defer = true; document.head.append(sc);
+  window.OneSignalDeferred.push(async OneSignal => {
+    await OneSignal.init({ appId: OS_ID, serviceWorkerPath: new URL('sw.js', location.href).pathname, serviceWorkerParam: { scope: new URL('./', location.href).pathname } });
+  });
+} else if (OS_ID && nativeOS) { try { nativeOS.initialize(OS_ID); } catch (e) {} }
+const push = {
+  web() { return new Promise(res => window.OneSignalDeferred.push(os => res(os))); },
+  async isOn() {
+    try {
+      if (nativeOS) return !!(await nativeOS.User.pushSubscription.getOptInAsync());
+      const os = await this.web(); return !!os.User.PushSubscription.optedIn;
+    } catch (e) { return false; }
+  },
+  async turnOn() {
+    try {
+      if (nativeOS) { await nativeOS.Notifications.requestPermission(true); return this.isOn(); }
+      const os = await this.web(); await os.Notifications.requestPermission(); await os.User.PushSubscription.optIn(); return !!os.User.PushSubscription.optedIn;
+    } catch (e) { return false; }
+  },
+  async turnOff() {
+    try { if (nativeOS) await nativeOS.User.pushSubscription.optOut(); else (await this.web()).User.PushSubscription.optOut(); } catch (e) {}
+  }
+};
+
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt !== undefined) n.textContent = txt; return n; };
@@ -263,6 +293,19 @@ views.more = v => {
     const tm = el('input', 'time'); tm.type = 'time'; tm.value = cfg.time; tm.setAttribute('aria-label', 'Reminder time');
     tm.onchange = () => { cfg.time = tm.value || '08:00'; store.set('remind', cfg); scheduleReminders(); };
     r.append(sg, tm); g5.append(r); v.append(g5);
+  }
+  if (pushAvailable) {
+    const g7 = el('div', 'group'); g7.append(el('h3', '', 'New hymn alerts'), el('p', '', 'Get a notification when a new hymn is added.'));
+    const sg2 = el('div', 'seg');
+    const bOff = el('button', '', 'Off'), bOn = el('button', '', 'On'); bOff.type = bOn.type = 'button';
+    const show = on => { bOn.setAttribute('aria-pressed', on); bOff.setAttribute('aria-pressed', !on); };
+    show(false); push.isOn().then(show);
+    bOn.onclick = async () => {
+      const ok = await push.turnOn(); show(ok);
+      toast(ok ? 'You will get new hymn alerts' : (isIOS && !standalone ? 'On iPhone, add the app to your Home Screen first' : 'Allow notifications for this app in your settings'));
+    };
+    bOff.onclick = async () => { await push.turnOff(); show(false); toast('New hymn alerts are off'); };
+    sg2.append(bOff, bOn); g7.append(sg2); v.append(g7);
   }
   const g6 = el('div', 'group'); g6.append(el('h3', '', 'Privacy'), el('p', '', 'This app has no accounts and collects no personal information.'));
   const pa = el('a', 'link', 'Read the privacy policy'); pa.href = 'privacy.html'; pa.target = '_blank'; pa.rel = 'noopener'; g6.append(pa);

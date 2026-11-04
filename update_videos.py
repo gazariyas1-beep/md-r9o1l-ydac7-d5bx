@@ -66,7 +66,11 @@ def merge(old, new):
     return new + [v for v in old if v["id"] not in seen]    # a video never disappears from the file
 
 
+NEW_FILE = OUT.parent / "new_videos.json"      # hymns found this run; read by notify.py, never saved to GitHub
+
+
 def main():
+    NEW_FILE.unlink(missing_ok=True)
     old = json.loads(OUT.read_text("utf-8")) if OUT.exists() else []
     new = []
     try:
@@ -84,6 +88,10 @@ def main():
         print("No videos came back from YouTube; leaving videos.json unchanged.")
         sys.exit(1)
     merged = merge(old, new)
+    old_ids = {v["id"] for v in old}
+    fresh = [v for v in new if v["id"] not in old_ids]
+    if old and fresh:                              # the very first run only fills the list, it announces nothing
+        NEW_FILE.write_text(json.dumps(fresh, ensure_ascii=False), "utf-8")
     if merged == old:
         print(f"No changes ({len(old)} videos).")
         return
