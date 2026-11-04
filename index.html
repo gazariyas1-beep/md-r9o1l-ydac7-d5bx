@@ -17,7 +17,8 @@
 <meta name="application-name" content="Mezmur Debter">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Ethiopic:wght@400;700;800&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Ethiopic:wght@400;700;800&family=Outfit:wght@300;400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Ethiopic:wght@400;700;800&family=Outfit:wght@300;400;500;600;700&display=swap"></noscript>
 <style>
 :root{--bg:#F4F5F9;--surface:#FFFFFF;--ink:#1A2036;--muted:#5C6482;--line:#E1E5EF;--navy:#1B2644;--rust:#B4552B;--accent:#B4552B;--gold:#C9A24B;--chip:#E8EBF4;--tabh:62px;
   --ui:"Outfit","Noto Serif Ethiopic","Abyssinica SIL",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--geez:"Noto Serif Ethiopic","Abyssinica SIL",serif;color-scheme:light dark}
@@ -100,7 +101,7 @@ h2.sec a{font-size:.88rem;font-weight:500;color:var(--accent);text-decoration:no
 
 /* list rows */
 .list{display:flex;flex-direction:column;gap:2px}
-.row{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);content-visibility:auto;contain-intrinsic-size:auto 76px}
 .rl{flex:1;min-width:0;display:flex;gap:12px;align-items:center;padding:10px 0;text-decoration:none}
 .rl .thumb{flex:0 0 112px;border-radius:10px}
 .rt{min-width:0;display:flex;flex-direction:column;gap:2px}

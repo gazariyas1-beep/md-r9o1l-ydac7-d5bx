@@ -26,6 +26,12 @@ self.addEventListener('fetch', e => {
     return;
   }
 
+  // Pictures never change under the same name: use the saved copy and skip the extra download
+  if (/\/(s|b|icons)\//.test(url.pathname)) {
+    e.respondWith(caches.match(req).then(c => c || fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(x => x.put(req, copy)); } return res; })));
+    return;
+  }
+
   const key = req.mode === 'navigate' ? ROOT : req;
   e.respondWith(
     caches.match(key).then(cached => {

@@ -64,22 +64,22 @@ function toggleFav(id) {
 }
 
 /* ---------- pieces ---------- */
-function img(src, fallbackHide) {
-  const i = el('img'); i.src = src; i.alt = ''; i.loading = 'lazy'; i.decoding = 'async';
+function img(src, fallbackHide, eager) {
+  const i = el('img'); i.src = src; i.alt = ''; i.loading = eager ? 'eager' : 'lazy'; i.decoding = 'async';
   if (fallbackHide) i.onerror = () => { i.style.visibility = 'hidden'; };
   return i;
 }
 // YouTube cover at the best quality it has: full-size first, then the standard one
-function ytImg(s, big) {
-  const i = el('img'); i.alt = ''; i.loading = 'lazy'; i.decoding = 'async';
+function ytImg(s, big, eager) {
+  const i = el('img'); i.alt = ''; i.loading = eager ? 'eager' : 'lazy'; i.decoding = 'async';
   const chain = big ? ['maxresdefault', 'sddefault', 'hqdefault'] : ['hqdefault']; let k = 0;
   const load = () => { i.src = 'https://i.ytimg.com/vi/' + encodeURIComponent(s.v) + '/' + chain[k] + '.jpg'; };
   i.onerror = () => { if (++k < chain.length) load(); else i.style.visibility = 'hidden'; };
   i.onload = () => { if (i.naturalWidth < 200 && k + 1 < chain.length) { k++; load(); } };   // YouTube's tiny "no picture" placeholder
   load(); return i;
 }
-function thumbBox(s, big) {
-  const w = el('span', 'thumb'); w.append(s.b ? img(art(s), true) : ytImg(s, big));
+function thumbBox(s, big, eager) {
+  const w = el('span', 'thumb'); w.append(s.b ? img(art(s), true, eager) : ytImg(s, big, eager));
   if (s.d) w.append(el('em', 'dur', s.d));
   return w;
 }
@@ -88,9 +88,9 @@ function row(s) {
   const t = el('span', 'rt'); t.append(el('b', '', s.main)); if (s.sub) t.append(el('small', '', s.sub)); if (s.c) t.append(el('i', 'tag', 'Collection'));
   a.append(thumbBox(s), t); r.append(a, favBtn(s.id)); return r;
 }
-function card(s) {
+function card(s, eager) {
   const a = el('a', 'card'); a.href = '#/play/' + s.id;
-  a.append(thumbBox(s, true), el('b', '', s.main)); if (s.sub) a.append(el('small', '', s.sub)); return a;
+  a.append(thumbBox(s, true, eager), el('b', '', s.main)); if (s.sub) a.append(el('small', '', s.sub)); return a;
 }
 function listInto(box, songs, emptyText) {
   box._ids = songs.map(s => s.id); box.classList.add('ctxlist'); box.replaceChildren();
@@ -98,7 +98,7 @@ function listInto(box, songs, emptyText) {
   const f = document.createDocumentFragment(); songs.forEach(s => f.append(row(s))); box.append(f);
 }
 function scroller(songs) {
-  const b = el('div', 'scroller ctxlist'); b._ids = songs.map(s => s.id); songs.forEach(s => b.append(card(s))); return b;
+  const b = el('div', 'scroller ctxlist'); b._ids = songs.map(s => s.id); songs.forEach((s, i) => b.append(card(s, i < 4))); return b;
 }
 function section(title, node, moreHref, moreText) {
   const h = el('h2', 'sec'); h.append(el('span', '', title));
@@ -154,7 +154,7 @@ views.home = v => {
   v.append(section('New hymns', scroller(SONGS.slice(0, 10)), '#/hymns'));
   const av = el('div', 'scroller');
   SAINT_LIST.forEach(([k, label]) => {
-    const a = el('a', 'av'); a.href = '#/saint/' + k; a.append(img('s/' + k + '.jpg'), el('span', '', label), el('small', '', saintCount(k) + ' hymn' + (saintCount(k) === 1 ? '' : 's'))); av.append(a);
+    const a = el('a', 'av'); a.href = '#/saint/' + k; a.append(img('s/' + k + '.jpg', false, true), el('span', '', label), el('small', '', saintCount(k) + ' hymn' + (saintCount(k) === 1 ? '' : 's'))); av.append(a);
   });
   v.append(section('Browse by saint and feast', av, '#/saints'));
   const rec = recent.slice(0, 10).map(id => byId[id]).filter(Boolean);
@@ -341,27 +341,35 @@ document.addEventListener('click', e => {
 
 document.documentElement.style.setProperty('--lyr', store.get('lyr', 1.2) + 'rem');
 applyTheme();
+// Hymns found last time show up instantly, before the network answers
+const cachedList = store.get('videosCache', null);
+if (Array.isArray(cachedList)) { const r0 = mergeVideos(cachedList); if (r0.added || r0.filled) rebuild(); }
 render();
 
 /* ---------- daily video list (videos.json is kept up to date by the GitHub Action) ---------- */
+function mergeVideos(list) {
+  const have = new Map(SONGS.map(s => [s.v, s]));
+  const fresh = []; let filled = false;
+  list.forEach(x => {
+    if (!x || !x.id || !x.title) return;
+    const s = have.get(x.id);
+    if (s) { if (!s.t.trim()) { s.t = x.title; filled = true; } }
+    else if (!fresh.some(f => f.v === x.id)) fresh.push({ id: 'v' + x.id, v: x.id, t: x.title, d: x.dur || '', c: /ስብስብ|collection/i.test(x.title) ? 1 : 0 });
+  });
+  if (fresh.length) SONGS.unshift(...fresh);
+  return { added: fresh.length, filled };
+}
 async function syncVideos() {
   try {
     const r = await fetch('videos.json', { cache: 'no-cache' });
     if (!r.ok) return;
     const list = await r.json();
     if (!Array.isArray(list)) return;
-    const have = new Map(SONGS.map(s => [s.v, s]));
-    const fresh = []; let filled = false;
-    list.forEach(x => {
-      if (!x || !x.id || !x.title) return;
-      const s = have.get(x.id);
-      if (s) { if (!s.t.trim()) { s.t = x.title; filled = true; } }
-      else if (!fresh.some(f => f.v === x.id)) fresh.push({ id: 'v' + x.id, v: x.id, t: x.title, d: x.dur || '', c: /ስብስብ|collection/i.test(x.title) ? 1 : 0 });
-    });
-    if (!fresh.length && !filled) return;
-    SONGS.unshift(...fresh);
+    store.set('videosCache', list);
+    const res = mergeVideos(list);
+    if (!res.added && !res.filled) return;
     rebuild();
-    if (route.name !== 'play') { render(); if (fresh.length) toast(fresh.length + ' new hymn' + (fresh.length === 1 ? '' : 's')); }
+    if (route.name !== 'play') { render(); if (res.added) toast(res.added + ' new hymn' + (res.added === 1 ? '' : 's')); }
   } catch (e) {}
 }
 syncVideos();
