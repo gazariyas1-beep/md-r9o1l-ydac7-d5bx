@@ -1,7 +1,7 @@
 // New-hymn alerts: lets OneSignal show notifications even when the app is closed
 try { importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js'); } catch (e) {}
 
-const CACHE = 'mezmur-v3';
+const CACHE = 'mezmur-app-v8';
 const ROOT = new URL('./', self.registration.scope).href;
 const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'config.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 
@@ -18,25 +18,16 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
-  const url = new URL(e.request.url);
+  const req = e.request;
+  const url = new URL(req.url);
+  // Own files only. YouTube videos and thumbnails go straight to the network.
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
 
-  // ↓↓↓ NEW: YouTube thumbnails — network first, only cache complete images
-  if (url.hostname === 'i.ytimg.com') {
-    e.respondWith(
-      fetch(e.request).then(res => {
-        if (res.ok && res.type !== 'opaque') {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(e.request, copy));
-        }
-        return res;
-      }).catch(() => caches.match(e.request))
-    );
+  // The daily video list: always try the network first so new hymns show up
+  if (url.pathname.endsWith('/videos.json')) {
+    e.respondWith(fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; }).catch(() => caches.match(req)));
     return;
   }
-  // ↑↑↑ END NEW
-
-  // ...your existing fetch code stays here unchanged...
-});
 
   // Pictures never change under the same name: use the saved copy and skip the extra download
   if (/\/(s|b|icons)\//.test(url.pathname)) {
