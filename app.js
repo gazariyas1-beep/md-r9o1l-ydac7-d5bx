@@ -72,6 +72,12 @@ const saintCount = k => SONGS.filter(s => s.topics.includes(k)).length;
 function rebuild() {
   SONGS.forEach(prep);
   byId = Object.fromEntries(SONGS.map(s => [s.id, s]));
+  // lyrics saved by name for hymns that arrive with the daily update
+  const nameKey = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  if (typeof LYRICS_BY_NAME !== 'undefined') SONGS.forEach(s => {
+    if (LYRICS[s.id]) return;
+    for (const part of s.t.split('||')) { const l = LYRICS_BY_NAME[nameKey(part)]; if (l) { LYRICS[s.id] = l; break; } }
+  });
   SAINT_LIST = SAINTS.filter(([k]) => TOPICS[k] && saintCount(k) > 0);
 }
 rebuild();
