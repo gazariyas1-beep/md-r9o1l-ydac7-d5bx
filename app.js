@@ -196,14 +196,14 @@ let hq = '', hf = 'all';
 views.home = v => {
   const verse = el('div', 'verse'); verse.append(el('p', '', 'ይህችን መዝሙር ለእናንተ ጻፉ'), el('small', '', 'Deuteronomy 31:19'));
   v.append(verse, slot(false));
+  v.append(section('New hymns', scroller(SONGS.slice(0, 10)), '#/hymns'));
   const hd = hymnOfDay();
   if (hd) { const box = el('div', 'list ctxlist'); box._ids = [hd.id]; box.append(row(hd)); v.append(section('Hymn of the day', box)); }
-  v.append(section('New hymns', scroller(SONGS.slice(0, 10)), '#/hymns'));
   const av = el('div', 'scroller');
   SAINT_LIST.forEach(([k, label]) => {
     const a = el('a', 'av'); a.href = '#/saint/' + k; a.append(img('s/' + k + '.jpg', false, true), el('span', '', label), el('small', '', saintCount(k) + ' hymn' + (saintCount(k) === 1 ? '' : 's'))); av.append(a);
   });
-  v.append(section('Browse by saint and feast', av, '#/saints'));
+  v.append(section('Saints and feasts', av, '#/saints'));
   const rec = recent.slice(0, 10).map(id => byId[id]).filter(Boolean);
   if (rec.length) v.append(section('Recently played', scroller(rec)));
   const cols = SONGS.filter(s => s.c).slice(0, 10);
