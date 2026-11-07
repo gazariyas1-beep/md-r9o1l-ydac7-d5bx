@@ -436,6 +436,10 @@ const TAB_OF = { home: 'home', hymns: 'hymns', play: 'hymns', saints: 'saints', 
 const TITLE = { hymns: 'Hymns', saints: 'Saints and feasts', saved: 'Saved', more: 'More', play: 'Now playing' };
 const PARENT = { play: '#/hymns', saint: '#/saints' };
 let route = { name: 'home', arg: null }, navCount = 0, curKey = location.hash, scrolls = {};
+// Moving between pages replaces the address instead of adding to the browser history, so there is no swipe-back to a previous page
+const stack = [];
+const here = () => location.hash || '#/home';
+function go(h) { if (h === here()) return; stack.push(here()); location.replace(h); }
 
 function parse() {
   const h = location.hash.replace(/^#\/?/, ''), [name, arg] = h.split('/');
@@ -458,7 +462,7 @@ function drawBar() {
     const hasBack = PARENT[route.name];
     if (hasBack) {
       const b = el('button', 'iconbtn'); b.type = 'button'; b.setAttribute('aria-label', 'Back'); b.innerHTML = svg('back');
-      b.onclick = () => navCount > 0 ? history.back() : (location.hash = PARENT[route.name]); inner.append(b);
+      b.onclick = () => { const prev = stack.pop(); location.replace(prev || PARENT[route.name]); }; inner.append(b);
     } else h.style.paddingLeft = '8px';
     let t = TITLE[route.name] || '';
     if (route.name === 'saint') { const e = SAINT_LIST.find(x => x[0] === route.arg); t = e ? e[1] : 'Saints and feasts'; }
@@ -484,8 +488,12 @@ document.addEventListener('click', e => {
   const pl = e.target.closest('a[href^="#/play/"]');
   if (pl) { const box = pl.closest('.ctxlist'); ctx = box ? box._ids : null; }
   const tab = e.target.closest('#tabs a');
-  if (tab && tab.getAttribute('href') === location.hash) window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (tab && tab.getAttribute('href') === here()) window.scrollTo({ top: 0, behavior: 'smooth' });
+  const link = e.target.closest('a[href^="#/"]');
+  if (link) { e.preventDefault(); go(link.getAttribute('href')); }
 });
+// No long-press menus on phones (they make the app feel like a web page)
+document.addEventListener('contextmenu', e => { if (matchMedia('(pointer: coarse)').matches && !e.target.closest('input, .lyrics')) e.preventDefault(); });
 
 document.documentElement.style.setProperty('--lyr', store.get('lyr', 1.2) + 'rem');
 applyTheme();
