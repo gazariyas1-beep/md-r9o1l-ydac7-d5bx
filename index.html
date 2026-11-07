@@ -32,7 +32,7 @@
 *,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
 /* no pinch-zoom or double-tap zoom: scrolling still works; use More > Display size to make things bigger */
-html,body,iframe{touch-action:pan-x pan-y}
+*,*::before,*::after{touch-action:pan-x pan-y}   /* every element, because the swipeable rows on Home are scroll containers of their own */
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--ui);overscroll-behavior-y:none}
 /* soft gold glow behind the app; the lyrics page stays flat so reading is easy */
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--glow),linear-gradient(var(--bgtop),var(--bgbot))}
