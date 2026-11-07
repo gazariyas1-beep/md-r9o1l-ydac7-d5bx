@@ -278,7 +278,16 @@ views.more = v => {
     seg.append(b);
   });
   g1.append(seg);
-  v.append(g1, slot(true));
+  const ZOOMS = [['Standard', 1], ['Large', 1.15], ['Larger', 1.3], ['Largest', 1.5]], curZ = store.get('zoom', 1);
+  const gz = el('div', 'group'); gz.append(el('h3', '', 'Display size'), el('p', '', 'Make everything in the app bigger.'));
+  const zs = el('div', 'seg');
+  ZOOMS.forEach(([label, z]) => {
+    const b = el('button', '', label); b.type = 'button'; b.setAttribute('aria-pressed', curZ === z);
+    b.onclick = () => { store.set('zoom', z); applyZoom(); zs.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+    zs.append(b);
+  });
+  gz.append(zs);
+  v.append(g1, gz, slot(true));
   const g2 = el('div', 'group'); g2.append(el('h3', '', 'About'), el('p', '', 'Mezmur Debter Tewahedo shares Ethiopian and Eritrean Orthodox Tewahedo hymns. Every hymn here plays its video inside the app, and the words are written out so you can sing along.'));
   const g4 = el('div', 'group'); g4.append(el('h3', '', 'Share the app'), el('p', '', 'Send the app to family and friends.'));
   const sb = el('button', 'btn'); sb.type = 'button'; sb.innerHTML = svg('share') + '<span>Share the app</span>';
@@ -480,6 +489,11 @@ document.addEventListener('click', e => {
 
 document.documentElement.style.setProperty('--lyr', store.get('lyr', 1.2) + 'rem');
 applyTheme();
+// Stop pinch-zoom (iPhone ignores the page setting, so block the gesture itself)
+['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+function applyZoom() { const z = store.get('zoom', 1); document.documentElement.style.zoom = z === 1 ? '' : String(z); }
+applyZoom();
 // Offline notice
 const offBar = $('#offline'), updOff = () => { if (offBar) offBar.hidden = navigator.onLine; };
 addEventListener('online', updOff); addEventListener('offline', updOff); updOff();
