@@ -199,10 +199,19 @@ function hymnOfDay(d = new Date()) {
 }
 let hq = '', hf = 'all';
 
+function heroCard(s) {
+  const a = el('a', 'hero'); a.href = '#/play/' + s.id; a.setAttribute('aria-label', 'Play ' + s.main);
+  a.append(s.b ? img(art(s), true, true) : ytImg(s, true, true));
+  a.append(el('span', 'hero-new', 'New'));
+  const txt = el('span', 'hero-txt'); txt.append(el('b', '', s.main));
+  const meta = [s.sub, s.d].filter(Boolean).join(' · '); if (meta) txt.append(el('small', '', meta));
+  a.append(txt);
+  const pb = el('span', 'hero-play'); pb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>'; a.append(pb);
+  return a;
+}
 views.home = v => {
-  const verse = el('div', 'verse'); verse.append(el('p', '', 'ይህችን መዝሙር ለእናንተ ጻፉ'), el('small', '', 'Deuteronomy 31:19'));
-  v.append(verse, slot(false));
-  v.append(section('New hymns', scroller(SONGS.slice(0, 10)), '#/hymns'));
+  v.append(slot(false));
+  if (SONGS[0]) v.append(heroCard(SONGS[0]));
   const hd = hymnOfDay();
   if (hd) { const box = el('div', 'list ctxlist'); box._ids = [hd.id]; box.append(row(hd)); v.append(section('Hymn of the day', box)); }
   const av = el('div', 'scroller');
@@ -210,11 +219,13 @@ views.home = v => {
     const a = el('a', 'av'); a.href = '#/saint/' + k; a.append(img('s/' + k + '.jpg', false, true), el('span', '', label), el('small', '', saintCount(k) + ' hymn' + (saintCount(k) === 1 ? '' : 's'))); av.append(a);
   });
   v.append(section('Saints and feasts', av, '#/saints'));
+  if (SONGS.length > 1) v.append(section('More new hymns', scroller(SONGS.slice(1, 11)), '#/hymns'));
   const rec = recent.slice(0, 10).map(id => byId[id]).filter(Boolean);
   if (rec.length) v.append(section('Recently played', scroller(rec)));
   const cols = SONGS.filter(s => s.c).slice(0, 10);
   if (cols.length) v.append(section('Collections', scroller(cols), '#/hymns'));
-  const all = el('a', 'btn', 'See all ' + SONGS.length + ' hymns'); all.href = '#/hymns'; all.style.marginTop = '18px'; v.append(all);
+  const all = el('a', 'btn', 'See all ' + SONGS.length + ' hymns'); all.href = '#/hymns'; all.style.marginTop = '24px'; v.append(all);
+  const vf = el('div', 'verse-foot'); vf.append(el('p', '', 'ይህችን መዝሙር ለእናንተ ጻፉ'), el('small', '', 'Deuteronomy 31:19')); v.append(vf);
 };
 
 views.hymns = v => {
