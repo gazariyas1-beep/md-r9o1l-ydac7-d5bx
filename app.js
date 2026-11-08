@@ -201,7 +201,10 @@ let hq = '', hf = 'all';
 
 function heroCard(s) {
   const a = el('a', 'hero'); a.href = '#/play/' + s.id; a.setAttribute('aria-label', 'Play ' + s.main);
-  a.append(s.b ? img(art(s), true, true) : ytImg(s, true, true));
+  const hi = s.b ? img(art(s), true, true) : ytImg(s, true, true);
+  hi.classList.add('fade'); hi.setAttribute('fetchpriority', 'high');          // fade in once loaded: no blank box or broken-picture flash
+  hi.addEventListener('load', () => { if (hi.naturalWidth >= 200) hi.classList.add('on'); });
+  a.append(hi);
   a.append(el('span', 'hero-new', 'New'));
   const txt = el('span', 'hero-txt'); txt.append(el('b', '', s.main));
   const meta = [s.sub, s.d].filter(Boolean).join(' · '); if (meta) txt.append(el('small', '', meta));
