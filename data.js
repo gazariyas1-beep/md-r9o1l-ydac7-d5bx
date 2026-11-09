@@ -26,3 +26,5 @@ const TOPICS = {
   pentecost:["Pentecost",/peraklitos|ጰራቅሊጦስ|pentecost|ጰንጠቆስጤ/i],
   newyear:["the New Year",/addis amet|new year|ዐውደ ዓመት|abebayehosh|አበባየሆሽ|አዲስ አመት|enkutatash|እንቁጣጣሽ/i]
 };
+// Hymns that always show in the English tab (their lyrics are translated), whatever the video's language
+const ENGLISH_IDS=["h23", "h25", "h83", "h101", "h104", "h105", "h107", "h116", "h119", "h121", "h122", "h123", "h125", "h126", "h127", "h129", "h131", "h133", "h134", "h137", "h138", "h142", "h146", "h147", "h159", "h166", "h223", "h242", "h243", "h255", "h285"];

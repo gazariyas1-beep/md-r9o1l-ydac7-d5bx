@@ -105,7 +105,7 @@ function rebuild() {
     if (LYRICS[s.id]) return;
     for (const part of s.t.split('||')) { const l = LYRICS_BY_NAME[nameKey(part)]; if (l) { LYRICS[s.id] = l; break; } }
   });
-  SONGS.forEach(s => { s.en = s.lang === 'en' || engLyrics(s); });   // English video, or translated into English
+  SONGS.forEach(s => { s.en = s.lang === 'en' || engLyrics(s) || (typeof ENGLISH_IDS !== 'undefined' && ENGLISH_IDS.includes(s.id)); });   // English video, or translated into English
   SAINT_LIST = SAINTS.filter(([k]) => TOPICS[k] && saintCount(k) > 0);
 }
 rebuild();
