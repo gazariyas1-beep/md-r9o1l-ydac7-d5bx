@@ -61,12 +61,25 @@ const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.a
 
 /* ---------- data ---------- */
 let byId = {}, SAINT_LIST = [];
+// English or Amharic: an English name that sits beside an Amharic name means an English video; an Amharic main name means an Amharic video
+const ENW = /\b(the|of|my|your|you|our|in|to|for|who|his|her|from|with|all|and|an|is|are|me|we|us|on|at|by|he|she|that|this|there|was|be|not|but|or|so|if|when|how|what|why|where|english)\b/i;
+function langOf(s) {
+  const main = (s.t.split('||').map(x => x.trim()).filter(Boolean)[0]) || '';
+  if (/[\u1200-\u137F]/.test(main)) return 'am';
+  if (/Guragigna|Tigrigna|Tigrinya|Oromo/i.test(s.t)) return '';
+  if (/[\u1200-\u137F]/.test(s.t)) return 'en';
+  if (ENW.test(s.t.replace(/Ethiopian|Orthodox|Tewahedo|Tewahdo|Zetewahedo|Eritrean/gi, ''))) return 'en';
+  const ly = LYRICS[s.id];
+  if (ly) { const w = (ly.join(' ').toLowerCase().match(/[a-z']+/g) || []); if (w.length > 20 && w.filter(x => ENW.test(x)).length / w.length > 0.12) return 'en'; }
+  return 'am';
+}
 function prep(s) {
   const p = s.t.split('||').map(x => x.trim()).filter(Boolean);
   s.main = p[0] || ('Hymn ' + s.id.replace(/\D/g, ''));
   s.sub = p.slice(1).join(' · ');
   s.q = s.t.toLowerCase();
   s.topics = Object.keys(TOPICS).filter(k => TOPICS[k][1].test(s.t));
+  s.lang = langOf(s);
 }
 const saintCount = k => SONGS.filter(s => s.topics.includes(k)).length;
 function rebuild() {
@@ -197,7 +210,7 @@ function hymnOfDay(d = new Date()) {
   const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
   return pool[((day % pool.length) + pool.length) % pool.length];
 }
-let hq = '', hf = 'all';
+let hq = '', hf = 'all', hl = '';
 
 function heroCard(s) {
   const a = el('a', 'hero'); a.href = '#/play/' + s.id; a.setAttribute('aria-label', 'Play ' + s.main);
@@ -235,9 +248,15 @@ views.hymns = v => {
   const tools = el('div', 'tools');
   const q = el('input', 'search'); q.type = 'search'; q.placeholder = 'Search hymns'; q.value = hq; q.setAttribute('aria-label', 'Search hymns'); q.enterKeyHint = 'search'; q.autocomplete = 'off';
   const chips = el('div', 'chips');
+  [['en', 'English'], ['am', 'Amharic']].forEach(([k, label]) => {
+    const b = el('button', 'chip lang', label); b.type = 'button'; b.dataset.k = k; b.setAttribute('aria-pressed', hl === k);
+    b.onclick = () => { hl = hl === k ? '' : k; chips.querySelectorAll('.lang').forEach(x => x.setAttribute('aria-pressed', x.dataset.k === hl)); draw(); };   // tap again to show both
+    chips.append(b);
+  });
+  chips.append(el('span', 'chipsep'));
   [['all', 'All'], ['lyr', 'With lyrics'], ['col', 'Collections'], ['one', 'Single hymns']].forEach(([k, label]) => {
-    const b = el('button', 'chip', label); b.type = 'button'; b.setAttribute('aria-pressed', hf === k);
-    b.onclick = () => { hf = k; chips.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); };
+    const b = el('button', 'chip type', label); b.type = 'button'; b.setAttribute('aria-pressed', hf === k);
+    b.onclick = () => { hf = k; chips.querySelectorAll('.type').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); };
     chips.append(b);
   });
   tools.append(q, chips);
@@ -245,7 +264,7 @@ views.hymns = v => {
   v.append(tools, count, list);
   function draw() {
     const term = hq.trim().toLowerCase();
-    const hits = SONGS.filter(s => (hf === 'all' || (hf === 'col' && s.c) || (hf === 'one' && !s.c) || (hf === 'lyr' && LYRICS[s.id])) && s.q.includes(term));
+    const hits = SONGS.filter(s => (!hl || s.lang === hl) && (hf === 'all' || (hf === 'col' && s.c) || (hf === 'one' && !s.c) || (hf === 'lyr' && LYRICS[s.id])) && s.q.includes(term));
     count.textContent = hits.length + ' hymn' + (hits.length === 1 ? '' : 's');
     listInto(list, hits, 'No hymns match that search. Try a different word.');
   }
