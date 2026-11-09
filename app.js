@@ -50,6 +50,15 @@ const ICON = {
   saints: '<path d="M12 2.6v18.8M10.1 5.1h3.8M6.6 8.7h10.8M9 16.4l6 2.4"/>',
   saved: '<path d="M12 20s-7-4.6-9-9.2C1.8 7.4 3.8 4 7.2 4c2 0 3.4 1 4.8 2.8C13.4 5 14.8 4 16.8 4 20.2 4 22.2 7.4 21 10.8 19 15.4 12 20 12 20z"/>',
   more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+  library: '<path d="M4 6h10M4 11h10M4 16h6"/><path d="M19 14V5l-5 1.2"/><circle cx="17" cy="16" r="2.6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  up: '<path d="M6 15l6-6 6 6"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  shuffle: '<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>',
+  play: '<path d="M8 5.5v13l11-6.5z" style="fill:currentColor;stroke:none"/>',
+  chev: '<path d="M9 5l7 7-7 7"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
   share: '<path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/>',
   prev: '<path d="M15 5l-7 7 7 7"/>',
@@ -101,6 +110,31 @@ const art = s => s.b ? 'b/' + s.id + '.jpg' : thumb(s);
 let favs = new Set(store.get('favs', []));
 let recent = store.get('recent', []);
 const saveFavs = () => store.set('favs', [...favs]);
+
+/* ---------- playlists (kept on the phone) ---------- */
+let playlists = store.get('playlists', []);
+const savePL = () => store.set('playlists', playlists);
+const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const plById = id => playlists.find(p => p.id === id);
+const secs = d => (d || '').split(':').filter(Boolean).reduce((x, n) => x * 60 + (Number(n) || 0), 0);
+const fmtDur = sec => { const m = Math.max(1, Math.round(sec / 60)); return m >= 60 ? Math.floor(m / 60) + ' hr' + (m % 60 ? ' ' + (m % 60) + ' min' : '') : m + ' min'; };
+function plMeta(ids) { const ss = ids.map(id => byId[id]).filter(Boolean), t = ss.reduce((x, s) => x + secs(s.d), 0); return ss.length + ' hymn' + (ss.length === 1 ? '' : 's') + (t ? ' · ' + fmtDur(t) : ''); }
+const coverUrl = s => s.b ? art(s) : 'https://i.ytimg.com/vi/' + encodeURIComponent(s.v) + '/mqdefault.jpg';
+function mosaic(ids, size) {
+  const m = el('span', 'mos ' + size), ss = ids.map(id => byId[id]).filter(Boolean).slice(0, 4);
+  if (!ss.length) { m.classList.add('empty'); m.innerHTML = svg('library'); return m; }
+  m.classList.add('n' + ss.length);
+  ss.forEach(s => { const i = el('img'); i.alt = ''; i.loading = 'lazy'; i.decoding = 'async'; i.src = coverUrl(s); i.onerror = () => { i.style.visibility = 'hidden'; }; m.append(i); });
+  return m;
+}
+function encodeShared(p) { return btoa(unescape(encodeURIComponent(JSON.stringify({ n: p.name, i: p.ids })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function decodeShared(arg) {
+  try {
+    const j = JSON.parse(decodeURIComponent(escape(atob(String(arg).replace(/-/g, '+').replace(/_/g, '/')))));
+    if (!j || !Array.isArray(j.i)) return null;
+    return { n: String(j.n || 'Shared playlist').slice(0, 60), i: j.i.filter(x => typeof x === 'string' && /^[hv][A-Za-z0-9_-]{1,20}$/.test(x)).slice(0, 300) };
+  } catch (e) { return null; }
+}
 function setFav(b) {
   const id = b.dataset.id, on = favs.has(id), s = byId[id];
   b.setAttribute('aria-pressed', on);
@@ -203,7 +237,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyThe
 
 /* ---------- screens ---------- */
 const views = {};
-let ctx = null, syncing = true;
+let ctx = null, ctxInfo = null, syncing = true, playToken = 0, wantAutoplay = false;
 function hymnOfDay(d = new Date()) {
   const pool = SONGS.filter(s => LYRICS[s.id] && !s.c);
   if (!pool.length) return null;
@@ -293,6 +327,66 @@ views.saint = v => {
   const list = el('div', 'list'); v.append(h, list); listInto(list, hits, 'No hymns yet.');
 };
 
+views.library = v => {
+  const nb = el('button', 'btn newpl'); nb.type = 'button'; nb.innerHTML = svg('plus') + '<span>New playlist</span>';
+  nb.onclick = () => dialog('New playlist', '', 'Create', { input: true }, n => { const p = { id: newId(), name: n, ids: [] }; playlists.push(p); savePL(); go('#/playlist/' + p.id); });
+  v.append(nb);
+  const lrow = (href, cover, name, sub) => { const a = el('a', 'lrow'); a.href = href; const tx = el('span', 'pltext'); tx.append(el('b', '', name), el('small', '', sub)); const ch = el('span', 'lchev'); ch.innerHTML = svg('chev'); a.append(cover, tx, ch); return a; };
+  const nSaved = [...favs].filter(id => byId[id]).length, ft = el('span', 'mos s64 favtile'); ft.innerHTML = svg('saved', 'on');
+  v.append(lrow('#/saved', ft, 'Saved hymns', nSaved + ' hymn' + (nSaved === 1 ? '' : 's')));
+  v.append(el('h2', 'sec', 'Your playlists'));
+  if (!playlists.length) v.append(el('p', 'muted pl-hint', 'Make a playlist to group hymns for Sunday, a fasting season, or the car. Open any hymn and tap Add to playlist.'));
+  playlists.forEach(p => v.append(lrow('#/playlist/' + p.id, mosaic(p.ids, 's64'), p.name, plMeta(p.ids))));
+};
+
+let plEdit = false;
+function playList(ids, name, id, shuf) {
+  ids = ids.filter(x => byId[x]); if (!ids.length) return;
+  if (shuf) for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  ctx = ids; ctxInfo = { name, id }; wantAutoplay = true; go('#/play/' + ids[0]);
+}
+function plHead(v, name, ids) {
+  const top = el('div', 'pl-top'), info = el('div', 'pl-info'); info.append(el('h1', 'pl-name', name), el('p', 'muted', plMeta(ids))); top.append(mosaic(ids, 's128'), info); v.append(top);
+  const acts = el('div', 'pl-acts'), pa = el('button', 'btn primary'), sf = el('button', 'btn');
+  pa.type = sf.type = 'button'; pa.innerHTML = svg('play') + '<span>Play all</span>'; sf.innerHTML = svg('shuffle') + '<span>Shuffle</span>';
+  if (!ids.some(x => byId[x])) pa.disabled = sf.disabled = true;
+  pa.onclick = () => playList([...ids], name, null, false); sf.onclick = () => playList([...ids], name, null, true);
+  acts.append(pa, sf); v.append(acts);
+}
+views.playlist = v => {
+  const p = plById(route.arg); if (!p) { v.append(empty('library', 'That playlist was not found.')); return; }
+  plHead(v, p.name, p.ids);
+  const tools = el('div', 'pl-tools');
+  const tb = (label, fn) => { const b = el('button', 'chip', label); b.type = 'button'; b.onclick = fn; tools.append(b); return b; };
+  tb('Rename', () => dialog('Rename playlist', '', 'Save', { input: true, value: p.name }, n => { p.name = n; savePL(); render(); }));
+  tb(plEdit ? 'Done' : 'Reorder', () => { plEdit = !plEdit; render(); });
+  tb('Share', () => sendShare({ title: p.name, text: p.name + ' · a playlist from Mezmur Debter Tewahedo', url: appUrl() + '#/shared/' + encodeShared(p) }));
+  tb('Delete', () => dialog('Delete this playlist?', 'The hymns stay in the app. Only this list is deleted.', 'Delete', { danger: true }, () => { playlists = playlists.filter(x => x !== p); savePL(); location.replace('#/library'); }));
+  v.append(tools);
+  const list = el('div', 'list ctxlist'); const songs = p.ids.map(id => byId[id]).filter(Boolean);
+  list._ids = songs.map(s => s.id); list._info = { name: p.name, id: p.id };
+  if (!songs.length) { list.append(el('p', 'empty', 'No hymns yet. Open a hymn and tap Add to playlist.')); }
+  songs.forEach(s => {
+    if (!plEdit) { list.append(row(s)); return; }
+    const r = el('div', 'row'), a = el('a', 'rl'); a.href = '#/play/' + s.id;
+    const t = el('span', 'rt'); t.append(el('b', '', s.main)); if (s.sub) t.append(el('small', '', s.sub)); a.append(thumbBox(s), t); r.append(a);
+    const idx = p.ids.indexOf(s.id);
+    [['up', 'Move up', () => { if (idx > 0) { [p.ids[idx - 1], p.ids[idx]] = [p.ids[idx], p.ids[idx - 1]]; savePL(); render(); } }], ['down', 'Move down', () => { if (idx < p.ids.length - 1) { [p.ids[idx + 1], p.ids[idx]] = [p.ids[idx], p.ids[idx + 1]]; savePL(); render(); } }], ['close', 'Remove from playlist', () => { p.ids = p.ids.filter(x => x !== s.id); savePL(); render(); }]]
+      .forEach(([ic, lab, fn]) => { const b = el('button', 'fav'); b.type = 'button'; b.setAttribute('aria-label', lab + ': ' + s.main); b.innerHTML = svg(ic); b.onclick = fn; r.append(b); });
+    list.append(r);
+  });
+  v.append(list);
+};
+views.shared = v => {
+  const d = decodeShared(route.arg); if (!d) { v.append(empty('library', 'This playlist link is not valid.')); return; }
+  plHead(v, d.n, d.i);
+  const keep = el('button', 'btn'); keep.type = 'button'; keep.style.marginTop = '12px'; keep.innerHTML = svg('plus') + '<span>Save to my playlists</span>';
+  keep.onclick = () => { const p = { id: newId(), name: d.n, ids: d.i.filter(x => byId[x]) }; playlists.push(p); savePL(); toast('Saved to your playlists'); go('#/playlist/' + p.id); };
+  v.append(keep);
+  const list = el('div', 'list ctxlist'); const songs = d.i.map(id => byId[id]).filter(Boolean); list._ids = songs.map(s => s.id); list._info = { name: d.n, id: null };
+  songs.forEach(s => list.append(row(s))); v.append(list);
+};
+
 views.saved = v => {
   v.replaceChildren();
   const ids = [...favs].reverse().map(id => byId[id]).filter(Boolean);
@@ -367,21 +461,27 @@ views.play = v => {
   const s = byId[route.arg];
   if (!s) { v.append(empty('hymns', syncing ? 'Loading this hymn…' : 'That hymn was not found.')); return; }
   recent = [s.id, ...recent.filter(x => x !== s.id)].slice(0, 12); store.set('recent', recent);
-  if (!ctx || !ctx.includes(s.id)) ctx = SONGS.map(x => x.id);
+  if (!ctx || !ctx.includes(s.id)) { ctx = SONGS.map(x => x.id); ctxInfo = null; }
+  const token = ++playToken, ci = ctx.indexOf(s.id), nextSong = byId[ctx[ci + 1]], auto = !!ctxInfo && !isNative && store.get('autoNext', true);
 
   const frame = el('div', 'frame');
   if (navigator.onLine) {
-    const f = el('iframe'); f.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(s.v) + '?playsinline=1&rel=0';
+    const f = el('iframe'); const wantApi = auto && !!nextSong;
+    f.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(s.v) + '?playsinline=1&rel=0' + (wantApi ? '&enablejsapi=1&origin=' + encodeURIComponent(location.origin) : '') + (wantAutoplay ? '&autoplay=1' : '');
+    wantAutoplay = false;
+    if (wantApi) loadYT().then(YT => { new YT.Player(f, { events: { onStateChange: e => { if (e.data === 0 && token === playToken && store.get('autoNext', true)) { wantAutoplay = true; go('#/play/' + nextSong.id); } } } }); }).catch(() => {});
     f.title = s.main; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
     frame.append(f);
   } else frame.append(el('p', '', 'Connect to the internet to play this video.'));
-  v.append(frame, el('h1', 'ptitle', s.main));
+  v.append(frame);
+  if (ctxInfo) { const pf = el('p', 'playfrom'); pf.append(document.createTextNode('Playing from '), el('b', '', ctxInfo.name + ' · ' + (ci + 1) + ' of ' + ctx.length)); v.append(pf); }
+  v.append(el('h1', 'ptitle', s.main));
   if (s.sub) v.append(el('p', 'psub', s.sub));
   if (s.d) v.append(el('p', 'psub', s.d + (s.c ? ' · Collection' : '')));
 
   const acts = el('div', 'acts');
-  const sh = el('button', 'btn'); sh.type = 'button'; sh.innerHTML = svg('share') + '<span>Share</span>'; sh.onclick = () => share(s);
-  acts.append(favBtn(s.id, true, 'btn fav'), sh); v.append(acts);
+  const ap = el('button', 'btn'); ap.type = 'button'; ap.innerHTML = svg('library') + '<span>Add to playlist</span>'; ap.onclick = () => openAddSheet(s);
+  acts.append(favBtn(s.id, true, 'btn fav'), ap); v.append(acts);
 
   const i = ctx.indexOf(s.id), pv = byId[ctx[i - 1]], nx = byId[ctx[i + 1]];
   const pn = el('div', 'pn');
@@ -391,6 +491,17 @@ views.play = v => {
     a.innerHTML = first ? svg(icon) : ''; a.append(t); if (!first) a.insertAdjacentHTML('beforeend', svg(icon)); return a;
   };
   pn.append(mk('prev', pv, 'Previous', 'prev', true), mk('next', nx, 'Next', 'next', false)); v.append(pn);
+  if (ctxInfo && !isNative) {
+    const on = store.get('autoNext', true), sr = el('button', 'switchrow'); sr.type = 'button'; sr.setAttribute('aria-pressed', on);
+    sr.innerHTML = '<span>Play the next hymn automatically</span><span class="sw' + (on ? ' on' : '') + '"></span>';
+    sr.onclick = () => { store.set('autoNext', !on); render(); };
+    v.append(sr);
+  }
+  if (ctxInfo && ctx.length > ci + 1) {
+    v.append(el('h2', 'sec', 'Up next'));
+    const un = el('div', 'list ctxlist'); un._ids = ctx; un._info = ctxInfo;
+    ctx.slice(ci + 1, ci + 6).forEach(id => { if (byId[id]) un.append(row(byId[id])); }); v.append(un);
+  }
 
   const lines = LYRICS[s.id];
   const head = el('div', 'lyhead'); head.append(el('h2', '', 'Lyrics'));
@@ -406,6 +517,56 @@ views.play = v => {
   else ly.append(el('p', 'muted', 'Lyrics coming soon.'));
   v.append(ly);
 };
+
+function closeSheet() { const o = $('#sheetbox'); if (o) o.remove(); }
+function openOverlay(center) {
+  closeSheet();
+  const o = el('div', 'overlay' + (center ? ' center' : '')); o.id = 'sheetbox';
+  o.addEventListener('click', e => { if (e.target === o) closeSheet(); });
+  const box = el('div', 'sheet' + (center ? ' dialog' : '')); o.append(box); document.body.append(o); return box;
+}
+function dialog(title, msg, label, { input, value, danger } = {}, cb) {
+  const box = openOverlay(true); box.append(el('h3', '', title)); if (msg) box.append(el('p', 'muted', msg));
+  let inp = null;
+  if (input) { inp = el('input', 'field'); inp.type = 'text'; inp.value = value || ''; inp.maxLength = 60; inp.placeholder = 'Playlist name'; inp.setAttribute('aria-label', 'Playlist name'); box.append(inp); }
+  const row = el('div', 'dlg-actions'), c = el('button', 'btn', 'Cancel'), ok = el('button', 'btn ' + (danger ? 'danger' : 'primary'), label);
+  c.type = ok.type = 'button'; c.onclick = closeSheet;
+  const go = () => { const n = inp ? inp.value.trim() : true; if (!n) { inp.focus(); return; } closeSheet(); cb(n); };
+  ok.onclick = go; if (inp) inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+  row.append(c, ok); box.append(row); if (inp) setTimeout(() => inp.focus(), 60);
+}
+function openAddSheet(s) {
+  const box = openOverlay(false); box.append(el('div', 'grab'), el('h3', '', 'Add to playlist'));
+  const list = el('div', 'pl-sheet'); box.append(list);
+  const draw = () => {
+    list.replaceChildren();
+    playlists.forEach(p => {
+      const on = p.ids.includes(s.id), b = el('button', 'plrow'); b.type = 'button'; b.setAttribute('aria-pressed', on);
+      const tx = el('span', 'pltext'); tx.append(el('b', '', p.name), el('small', '', plMeta(p.ids)));
+      const ck = el('span', 'plck' + (on ? ' on' : '')); ck.innerHTML = on ? svg('check') : '';
+      b.append(mosaic(p.ids, 's48'), tx, ck);
+      b.onclick = () => { p.ids = on ? p.ids.filter(x => x !== s.id) : [...p.ids, s.id]; savePL(); toast((on ? 'Removed from ' : 'Added to ') + p.name); draw(); };
+      list.append(b);
+    });
+    const nb = el('button', 'plrow'); nb.type = 'button';
+    nb.innerHTML = '<span class="plnew">' + svg('plus') + '</span><span class="pltext"><b class="acc">New playlist</b></span>';
+    nb.onclick = () => dialog('New playlist', '', 'Create', { input: true }, n => { playlists.push({ id: newId(), name: n, ids: [s.id] }); savePL(); toast('Added to ' + n); openAddSheet(s); });
+    list.append(nb);
+  };
+  draw();
+}
+
+let ytP = null;
+function loadYT() {
+  if (ytP) return ytP;
+  ytP = new Promise(res => {
+    if (window.YT && window.YT.Player) return res(window.YT);
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { if (prev) prev(); res(window.YT); };
+    const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; document.head.append(sc);
+  });
+  return ytP;
+}
 
 let wake = null;
 async function keepAwake(on) {
@@ -464,10 +625,10 @@ const appUrl = () => location.origin + location.pathname;
 const share = s => sendShare({ title: s.main, text: s.main + ' · Mezmur Debter Tewahedo', url: appUrl() + '#/play/' + s.id });
 
 /* ---------- router + chrome ---------- */
-const TABS = [['home', 'Home'], ['hymns', 'Hymns'], ['saints', 'Saints'], ['saved', 'Saved'], ['more', 'More']];
-const TAB_OF = { home: 'home', hymns: 'hymns', play: 'hymns', saints: 'saints', saint: 'saints', saved: 'saved', more: 'more' };
-const TITLE = { hymns: 'Hymns', saints: 'Saints and feasts', saved: 'Saved', more: 'More', play: 'Now playing' };
-const PARENT = { play: '#/hymns', saint: '#/saints' };
+const TABS = [['home', 'Home'], ['hymns', 'Hymns'], ['saints', 'Saints'], ['library', 'Library'], ['more', 'More']];
+const TAB_OF = { home: 'home', hymns: 'hymns', play: 'hymns', saints: 'saints', saint: 'saints', saved: 'library', library: 'library', playlist: 'library', shared: 'library', more: 'more' };
+const TITLE = { hymns: 'Hymns', saints: 'Saints and feasts', saved: 'Saved hymns', library: 'Library', more: 'More', play: 'Now playing' };
+const PARENT = { play: '#/hymns', saint: '#/saints', saved: '#/library', playlist: '#/library', shared: '#/library' };
 let route = { name: 'home', arg: null }, navCount = 0, curKey = location.hash, scrolls = {};
 // Moving between pages replaces the address instead of adding to the browser history, so there is no swipe-back to a previous page
 const stack = [];
@@ -498,6 +659,8 @@ function drawBar() {
       b.onclick = () => { const prev = stack.pop(); location.replace(prev || PARENT[route.name]); }; inner.append(b);
     } else h.style.paddingLeft = '8px';
     let t = TITLE[route.name] || '';
+    if (route.name === 'playlist') { const pp = plById(route.arg); t = pp ? pp.name : 'Playlist'; }
+    if (route.name === 'shared') t = 'Shared playlist';
     if (route.name === 'saint') { const e = SAINT_LIST.find(x => x[0] === route.arg); t = e ? e[1] : 'Saints and feasts'; }
     h.textContent = t; inner.append(h);
     if (route.name === 'play' && byId[route.arg]) {
@@ -514,12 +677,12 @@ function render() {
   const y = route.name === 'play' ? 0 : (scrolls[location.hash] || 0);
   requestAnimationFrame(() => window.scrollTo(0, y));
 }
-addEventListener('hashchange', () => { closeReader(); scrolls[curKey] = window.scrollY; curKey = location.hash; navCount++; render(); });
+addEventListener('hashchange', () => { closeReader(); closeSheet(); scrolls[curKey] = window.scrollY; curKey = location.hash; navCount++; render(); });
 
 document.addEventListener('click', e => {
   const fb = e.target.closest('.fav'); if (fb) { e.preventDefault(); toggleFav(fb.dataset.id); return; }
   const pl = e.target.closest('a[href^="#/play/"]');
-  if (pl) { const box = pl.closest('.ctxlist'); ctx = box ? box._ids : null; }
+  if (pl) { const box = pl.closest('.ctxlist'); if (box) { ctx = box._ids; ctxInfo = box._info || null; } else if (!pl.closest('.pn')) { ctx = null; ctxInfo = null; } }
   const tab = e.target.closest('#tabs a');
   if (tab && tab.getAttribute('href') === here()) window.scrollTo({ top: 0, behavior: 'smooth' });
   const link = e.target.closest('a[href^="#/"]');
