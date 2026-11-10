@@ -640,11 +640,14 @@ function parse() {
   return { name: views[name] ? name : 'home', arg: arg ? decodeURIComponent(arg) : null };
 }
 function drawTabs() {
-  const n = $('#tabs'); n.replaceChildren();
-  TABS.forEach(([k, label]) => {
-    const a = el('a'); a.href = '#/' + k; a.innerHTML = `<span class="pill">${svg(k)}</span><span>${label}</span>`;
-    if (TAB_OF[route.name] === k) a.setAttribute('aria-current', 'page'); n.append(a);
-  });
+  const n = $('#tabs');
+  if (!n.children.length) {                      // built once, so the glass highlight can slide from tab to tab
+    const ind = el('span', 'glass-ind'); ind.setAttribute('aria-hidden', 'true'); n.append(ind);
+    TABS.forEach(([k, label]) => { const a = el('a'); a.href = '#/' + k; a.dataset.k = k; a.innerHTML = `<span class="pill">${svg(k)}</span><span>${label}</span>`; n.append(a); });
+  }
+  const idx = TABS.findIndex(([k]) => k === TAB_OF[route.name]);
+  n.querySelectorAll('a').forEach(a => { if (idx >= 0 && a.dataset.k === TABS[idx][0]) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  const ind = n.querySelector('.glass-ind'); ind.style.opacity = idx < 0 ? '0' : '1'; if (idx >= 0) ind.style.setProperty('--i', idx);
 }
 function drawBar() {
   const bar = $('#bar'); bar.replaceChildren();

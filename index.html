@@ -25,10 +25,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Ethiopic:wght@400;600&family=Outfit:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Ethiopic:wght@400;600&family=Outfit:wght@400;500;600&display=swap"></noscript>
 <style>
-:root{--bg:#F4F5F9;--surface:#FFFFFF;--ink:#1A2036;--muted:#5C6482;--line:#E1E5EF;--navy:#1B2644;--rust:#B4552B;--accent:#B4552B;--gold:#C9A24B;--chip:#E8EBF4;--pill:rgba(180,85,43,.14);--glow:radial-gradient(120% 55% at 50% 0%,rgba(201,162,75,.12),rgba(244,245,249,0) 70%);--bgtop:#FAF6EC;--bgbot:#F2F4F9;--bga:rgba(244,245,249,.88);--tabh:68px;
+:root{--bg:#F4F5F9;--surface:#FFFFFF;--ink:#1A2036;--muted:#5C6482;--line:#E1E5EF;--navy:#1B2644;--rust:#B4552B;--accent:#B4552B;--gold:#C9A24B;--chip:#E8EBF4;--pill:rgba(180,85,43,.14);--glass-bg:rgba(255,255,255,.6);--glass-bd:rgba(255,255,255,.85);--glass-hi:rgba(255,255,255,.9);--glass-sh:0 10px 30px rgba(27,38,68,.16);--ind-bg:linear-gradient(rgba(180,85,43,.20),rgba(180,85,43,.10));--ind-bd:rgba(180,85,43,.32);--glow:radial-gradient(120% 55% at 50% 0%,rgba(201,162,75,.12),rgba(244,245,249,0) 70%);--bgtop:#FAF6EC;--bgbot:#F2F4F9;--bga:rgba(244,245,249,.88);--tabh:96px;
   --ui:"Outfit","Noto Serif Ethiopic","Abyssinica SIL",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--geez:"Noto Serif Ethiopic","Abyssinica SIL",serif;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0B1026;--surface:#151C3F;--ink:#ECEFF8;--muted:#A3ABCB;--line:#273055;--navy:#070B1D;--accent:#E0A93B;--chip:#1E2750;--pill:rgba(224,169,59,.2);--glow:radial-gradient(120% 55% at 50% 0%,rgba(224,169,59,.11),rgba(11,16,38,0) 70%);--bgtop:#0E1533;--bgbot:#080C1F;--bga:rgba(11,16,38,.88)}}
-:root[data-theme="dark"]{--bg:#0B1026;--surface:#151C3F;--ink:#ECEFF8;--muted:#A3ABCB;--line:#273055;--navy:#070B1D;--accent:#E0A93B;--chip:#1E2750;--pill:rgba(224,169,59,.2);--glow:radial-gradient(120% 55% at 50% 0%,rgba(224,169,59,.11),rgba(11,16,38,0) 70%);--bgtop:#0E1533;--bgbot:#080C1F;--bga:rgba(11,16,38,.88)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0B1026;--surface:#151C3F;--ink:#ECEFF8;--muted:#A3ABCB;--line:#273055;--navy:#070B1D;--accent:#E0A93B;--chip:#1E2750;--pill:rgba(224,169,59,.2);--glass-bg:rgba(21,28,63,.52);--glass-bd:rgba(255,255,255,.14);--glass-hi:rgba(255,255,255,.16);--glass-sh:0 10px 30px rgba(0,0,0,.45);--ind-bg:linear-gradient(rgba(224,169,59,.30),rgba(224,169,59,.14));--ind-bd:rgba(224,169,59,.42);--glow:radial-gradient(120% 55% at 50% 0%,rgba(224,169,59,.11),rgba(11,16,38,0) 70%);--bgtop:#0E1533;--bgbot:#080C1F;--bga:rgba(11,16,38,.88)}}
+:root[data-theme="dark"]{--bg:#0B1026;--surface:#151C3F;--ink:#ECEFF8;--muted:#A3ABCB;--line:#273055;--navy:#070B1D;--accent:#E0A93B;--chip:#1E2750;--pill:rgba(224,169,59,.2);--glass-bg:rgba(21,28,63,.52);--glass-bd:rgba(255,255,255,.14);--glass-hi:rgba(255,255,255,.16);--glass-sh:0 10px 30px rgba(0,0,0,.45);--ind-bg:linear-gradient(rgba(224,169,59,.30),rgba(224,169,59,.14));--ind-bd:rgba(224,169,59,.42);--glow:radial-gradient(120% 55% at 50% 0%,rgba(224,169,59,.11),rgba(11,16,38,0) 70%);--bgtop:#0E1533;--bgbot:#080C1F;--bga:rgba(11,16,38,.88)}
 *,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;overscroll-behavior:none}
 /* app feel: no text selection or long-press callouts on the interface, no dragging pictures; lyrics stay selectable */
@@ -65,13 +65,17 @@ h2.sec a{font-size:.88rem;font-weight:500;color:var(--muted);text-decoration:non
 .empty .ic{width:44px;height:44px;margin-bottom:8px;opacity:.7}
 
 /* tab bar */
-#tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);display:flex;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-#tabs a{flex:1;height:var(--tabh);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:500;color:var(--muted);text-decoration:none}
-#tabs .pill{width:56px;height:30px;border-radius:15px;display:grid;place-items:center;transition:background .2s}
+#tabs{position:fixed;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));height:72px;z-index:20;display:flex;padding:6px;border-radius:36px;
+  background:var(--glass-bg);-webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);
+  border:1px solid var(--glass-bd);box-shadow:var(--glass-sh),inset 0 1px 0 var(--glass-hi)}
+.glass-ind{position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 12px) / 5);border-radius:30px;background:var(--ind-bg);border:1px solid var(--ind-bd);
+  box-shadow:inset 0 1px 0 var(--glass-hi);transform:translateX(calc(var(--i,0) * 100%));transition:transform .5s cubic-bezier(.3,1.35,.5,1),opacity .2s;pointer-events:none}
+#tabs a{position:relative;z-index:1;flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:500;color:var(--muted);text-decoration:none;transition:color .25s}
+#tabs .pill{display:grid;place-items:center;height:26px}
 #tabs a[aria-current="page"]{color:var(--ink);font-weight:600}
-#tabs a[aria-current="page"] .pill{background:var(--pill);color:var(--accent)}
+#tabs a[aria-current="page"] .pill{color:var(--accent)}
 #tabs a[aria-current="page"] .ic{stroke-width:2.1}
-@media (prefers-reduced-motion:reduce){#tabs .pill{transition:none}}
+@media (prefers-reduced-motion:reduce){.glass-ind,#tabs a{transition:none}}
 
 /* verse banner */
 .verse{background:var(--surface);color:var(--ink);border-radius:16px;padding:16px;border:1px solid var(--line)}
@@ -245,7 +249,7 @@ h2.sec a{font-size:.88rem;font-weight:500;color:var(--muted);text-decoration:non
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 /* phone turned sideways: smaller picture, icon-only tab bar, video never taller than the screen */
 .frame{max-height:72vh}
-@media (orientation:landscape) and (max-height:500px){:root{--tabh:50px}#tabs a>span:last-child{display:none}}
+@media (orientation:landscape) and (max-height:500px){:root{--tabh:76px}#tabs{height:54px;border-radius:27px}.glass-ind{border-radius:22px}#tabs a>span:last-child{display:none}}
 [hidden]{display:none!important}
 </style>
 </head>
