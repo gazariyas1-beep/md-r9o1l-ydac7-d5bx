@@ -103,7 +103,11 @@ function rebuild() {
   const nameKey = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   if (typeof LYRICS_BY_NAME !== 'undefined') SONGS.forEach(s => {
     if (LYRICS[s.id]) return;
-    for (const part of s.t.split('||')) { const l = LYRICS_BY_NAME[nameKey(part)]; if (l) { LYRICS[s.id] = l; break; } }
+    for (const part of s.t.split('||')) {
+      const pk = nameKey(part); let l = LYRICS_BY_NAME[pk];
+      if (!l && pk.length >= 12) for (const k in LYRICS_BY_NAME) if (k.length >= 12 && (pk.includes(k) || k.includes(pk))) { l = LYRICS_BY_NAME[k]; break; }   // the title only has to contain the key words
+      if (l) { LYRICS[s.id] = l; break; }
+    }
   });
   SONGS.forEach(s => { s.en = s.lang === 'en' || engLyrics(s) || (typeof ENGLISH_IDS !== 'undefined' && ENGLISH_IDS.includes(s.id)); });   // English video, or translated into English
   SAINT_LIST = SAINTS.filter(([k]) => TOPICS[k] && saintCount(k) > 0);
