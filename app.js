@@ -95,6 +95,8 @@ function prep(s) {
   s.topics = Object.keys(TOPICS).filter(k => TOPICS[k][1].test(s.t));
   s.lang = langOf(s);
 }
+// Amharic names for the saints and feasts, shown under the English names
+const SAINT_AM = { trinity: 'ቅድስት ሥላሴ', medhane: 'መድኃኔ ዓለም', mary: 'ቅድስት ድንግል ማርያም', michael: 'ቅዱስ ሚካኤል', gabriel: 'ቅዱስ ገብርኤል', raphael: 'ቅዱስ ሩፋኤል', george: 'ቅዱስ ጊዮርጊስ', peterpaul: 'ጴጥሮስና ጳውሎስ', tekle: 'አቡነ ተክለ ሃይማኖት', gebre: 'አቡነ ገብረ መንፈስ ቅዱስ', newyear: 'እንቁጣጣሽ', meskel: 'መስቀል', lidet: 'ልደት (ገና)', timket: 'ጥምቀት', hosanna: 'ሆሣዕና', passion: 'ሕማማት', tinsae: 'ትንሣኤ', ascension: 'ዕርገት', pentecost: 'ጰራቅሊጦስ', transfig: 'ደብረ ታቦር' };
 const saintCount = k => SONGS.filter(s => s.topics.includes(k)).length;
 function rebuild() {
   SONGS.forEach(prep);
@@ -276,7 +278,7 @@ views.home = v => {
   if (hd) { const box = el('div', 'list ctxlist'); box._ids = [hd.id]; box.append(row(hd)); v.append(section('Hymn of the day', box)); }
   const av = el('div', 'scroller');
   SAINT_LIST.forEach(([k, label]) => {
-    const a = el('a', 'av'); a.href = '#/saint/' + k; a.append(img('s/' + k + '.jpg', false, true), el('span', '', label), el('small', '', saintCount(k) + ' hymn' + (saintCount(k) === 1 ? '' : 's'))); av.append(a);
+    const a = el('a', 'av'); a.href = '#/saint/' + k; a.append(img('s/' + k + '.jpg', false, true), el('span', '', label), el('em', 'am', SAINT_AM[k] || ''), el('small', '', saintCount(k) + ' hymn' + (saintCount(k) === 1 ? '' : 's'))); av.append(a);
   });
   v.append(section('Saints and feasts', av, '#/saints'));
   if (SONGS.length > 1) v.append(section('More new hymns', scroller(SONGS.slice(1, 11)), '#/hymns'));
@@ -285,7 +287,7 @@ views.home = v => {
   const cols = SONGS.filter(s => s.c).slice(0, 10);
   if (cols.length) v.append(section('Collections', scroller(cols), '#/hymns'));
   const all = el('a', 'btn', 'See all ' + SONGS.length + ' hymns'); all.href = '#/hymns'; all.style.marginTop = '24px'; v.append(all);
-  const vf = el('div', 'verse-foot'); vf.append(el('p', '', 'ይህችን መዝሙር ለእናንተ ጻፉ'), el('small', '', 'Deuteronomy 31:19')); v.append(vf);
+  const vf = el('div', 'verse-foot'); vf.append(el('p', '', '“Now therefore write this song for yourselves, and teach it to the children.”'), el('small', '', 'Deuteronomy 31:19')); v.append(vf);
 };
 
 views.hymns = v => {
@@ -316,7 +318,7 @@ views.saints = v => {
   SAINT_LIST.forEach(([k, label]) => {
     const a = el('a', 'tile'); a.href = '#/saint/' + k;
     const n = saintCount(k);
-    a.append(img('s/' + k + '.jpg'), el('span', '', label), el('small', '', n + ' hymn' + (n === 1 ? '' : 's'))); g.append(a);
+    a.append(img('s/' + k + '.jpg'), el('span', '', label), el('em', 'am', SAINT_AM[k] || ''), el('small', '', n + ' hymn' + (n === 1 ? '' : 's'))); g.append(a);
   });
   v.append(p, g);
 };
@@ -326,7 +328,7 @@ views.saint = v => {
   if (!entry) { v.append(empty('saints', 'That topic was not found.')); return; }
   const hits = SONGS.filter(s => s.topics.includes(k));
   const h = el('div', 'shead'); const box = el('div');
-  box.append(el('h2', '', entry[1]), el('p', 'muted', hits.length + ' hymn' + (hits.length === 1 ? '' : 's')));
+  box.append(el('h2', '', entry[1]), el('p', 'am-sub', SAINT_AM[k] || ''), el('p', 'muted', hits.length + ' hymn' + (hits.length === 1 ? '' : 's')));
   h.append(img('s/' + k + '.jpg'), box);
   const list = el('div', 'list'); v.append(h, list); listInto(list, hits, 'No hymns yet.');
 };

@@ -96,7 +96,7 @@ h2.sec a{font-size:.88rem;font-weight:500;color:var(--muted);text-decoration:non
 .hero-play{position:absolute;right:16px;bottom:16px;z-index:1;width:48px;height:48px;border-radius:50%;background:#E0A93B;display:grid;place-items:center}
 .hero-play svg{width:22px;height:22px;fill:#1B2644;margin-left:2px}
 .verse-foot{text-align:center;margin:32px 0 8px;color:var(--muted)}
-.verse-foot p{margin:0;font:600 1rem/1.5 var(--geez)}
+.verse-foot p{margin:0 auto;max-width:34ch;font:500 1rem/1.55 var(--ui);text-wrap:balance}
 .verse-foot small{display:block;margin-top:4px;font-size:.85rem}
 
 /* install card */
@@ -121,12 +121,14 @@ h2.sec a{font-size:.88rem;font-weight:500;color:var(--muted);text-decoration:non
 .av img{width:76px;height:76px;border-radius:50%;object-fit:cover;border:1px solid rgba(201,162,75,.55);background:var(--navy)}
 .av span{display:block;font-size:12px;line-height:1.2;margin-top:6px;font-weight:500}
 .av small{display:block;font-size:11px;color:var(--muted)}
+.av em{display:block;font:500 11.5px/1.3 var(--geez);font-style:normal;color:var(--ink);opacity:.8;margin-top:2px}
 .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 @media (min-width:520px){.tiles{grid-template-columns:repeat(3,1fr)}}
 .tile{text-decoration:none;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:block}
 .tile img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;background:var(--navy)}
 .tile span{display:block;padding:12px 12px 0;font-weight:600;line-height:1.25}
 .tile small{display:block;padding:2px 12px 12px;color:var(--muted);font-size:.82rem}
+.tile em{display:block;padding:2px 12px 0;font:500 .85rem/1.35 var(--geez);font-style:normal;color:var(--ink);opacity:.8}
 
 /* search + chips */
 .tools{position:sticky;top:calc(56px + env(safe-area-inset-top));z-index:10;background:var(--bga);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);margin:-16px -16px 4px;padding:12px 16px 8px}
@@ -155,6 +157,8 @@ h2.sec a{font-size:.88rem;font-weight:500;color:var(--muted);text-decoration:non
 .shead{display:flex;gap:16px;align-items:center;margin-bottom:12px}
 .shead img{width:84px;height:84px;border-radius:16px;object-fit:cover;border:1px solid rgba(201,162,75,.55)}
 .shead h2{margin:0;font-size:1.25rem}
+.shead .am-sub{margin:2px 0 4px;font:500 .95rem/1.35 var(--geez);color:var(--ink);opacity:.8}
+.shead p{margin:0}
 
 /* player */
 .frame{position:relative;aspect-ratio:16/9;background:#000;border-radius:16px;overflow:hidden}
