@@ -357,6 +357,7 @@ function heroCard(s) {
 views.home = v => {
   v.append(slot(false));
   if (SONGS[0]) v.append(heroCard(SONGS[0]));
+  { const hd = hymnOfDay(); if (hd) { const box = el('div', 'list ctxlist'); box._ids = [hd.id]; box.append(row(hd)); v.append(section('Hymn of the day', box)); } }
   const av = el('div', 'scroller');
   SAINT_LIST.forEach(([k, label]) => {
     const a = el('a', 'av'); a.href = '#/saint/' + k; a.append(img('s/' + k + '.jpg', false, true), el('span', '', label), el('em', 'am', SAINT_AM[k] || ''), el('small', '', saintCount(k) + ' hymn' + (saintCount(k) === 1 ? '' : 's'))); av.append(a);
