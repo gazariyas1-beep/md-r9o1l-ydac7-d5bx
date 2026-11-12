@@ -250,12 +250,95 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyThe
 /* ---------- screens ---------- */
 const views = {};
 let ctx = null, ctxInfo = null, syncing = true, playToken = 0, wantAutoplay = false;
-function hymnOfDay(d = new Date()) {
-  const pool = SONGS.filter(s => LYRICS[s.id] && !s.c);
-  if (!pool.length) return null;
-  const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
-  return pool[((day % pool.length) + pool.length) % pool.length];
+const HAS_CAL = typeof ECAL !== 'undefined';
+const jdnOf = d => ECAL.jdnG(d.getFullYear(), d.getMonth() + 1, d.getDate());
+// hymns that belong to the saints and feasts of a day: feast hymns first, then the monthly saint; hymns with lyrics before those without
+function hymnsFor(its) {
+  const seen = new Set(), out = [];
+  [...its].sort((x, y) => (y.feast ? 1 : 0) - (x.feast ? 1 : 0)).forEach(it => {
+    SONGS.filter(s => it.keys.some(k => s.topics.includes(k)) || (it.rx && it.rx.test(s.t)))
+      .sort((x, y) => (LYRICS[y.id] ? 1 : 0) - (LYRICS[x.id] ? 1 : 0) || (x.c ? 1 : 0) - (y.c ? 1 : 0))
+      .forEach(s => { if (!seen.has(s.id)) { seen.add(s.id); out.push(s); } });
+  });
+  return out;
 }
+function hymnOfDay(d = new Date()) {
+  const all = SONGS.filter(s => LYRICS[s.id] && !s.c);
+  if (HAS_CAL) {
+    const j = jdnOf(d), list = hymnsFor(ECAL.items(j)).filter(s => !s.c), withL = list.filter(s => LYRICS[s.id]), pool = withL.length ? withL : list;
+    if (pool.length) return pool[((j % pool.length) + pool.length) % pool.length];
+  }
+  if (!all.length) return null;
+  const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  return all[((day % all.length) + all.length) % all.length];
+}
+
+/* ---------- the calendar: today, and a month at a time ---------- */
+function dayChip(i) { const c = el('span', 'daychip' + (i.feast ? ' feast' : '')); c.append(el('b', '', i.en), el('em', 'am', i.am)); return c; }
+function todayBlock() {
+  const now = new Date(), j = jdnOf(now), e = ECAL.ethFromJdn(j), its = ECAL.items(j), box = el('div', 'today');
+  const head = el('div', 'today-head'), M = ECAL.MONTHS[e.m - 1];
+  head.append(el('b', '', M[0] + ' ' + e.d + ', ' + e.y), el('span', 'am', M[1] + ' ' + e.d), el('small', '', now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })));
+  box.append(head);
+  if (its.length) { const names = el('div', 'today-names'); its.slice(0, 3).forEach(i => names.append(dayChip(i))); box.append(names); }
+  const list = hymnsFor(its), hd = hymnOfDay(now);
+  if (hd) {
+    box.append(el('h3', 'today-h', 'Hymn of the day'));
+    const one = el('div', 'list ctxlist'); one._ids = [hd.id]; one.append(row(hd)); box.append(one);
+    if (!list.length) box.append(el('p', 'muted today-note', 'No hymns are saved for today’s saint yet, so here is a hymn to start with.'));
+    const more = list.filter(s => s.id !== hd.id).slice(0, 8);
+    if (more.length) { box.append(el('h3', 'today-h', 'More for today')); box.append(scroller(more)); }
+  }
+  const cal = el('a', 'btn'); cal.href = '#/calendar'; cal.innerHTML = svg('chev') + '<span>Open the calendar</span>'; cal.style.marginTop = '12px'; box.append(cal);
+  return box;
+}
+let calY = null, calM = null, calSel = null;
+views.calendar = v => {
+  const now = new Date(), t = ECAL.ethFromJdn(jdnOf(now));
+  if (calY === null) { calY = t.y; calM = t.m; calSel = t.d; }
+  const nd = ECAL.daysIn(calY, calM); if (calSel > nd) calSel = nd;
+  const M = ECAL.MONTHS[calM - 1];
+  const nav = el('div', 'cal-nav');
+  const step = (label, dm) => { const b = el('button', 'iconbtn cal-btn'); b.type = 'button'; b.setAttribute('aria-label', label); b.innerHTML = svg(dm < 0 ? 'back' : 'chev'); b.onclick = () => { calM += dm; if (calM < 1) { calM = 13; calY--; } if (calM > 13) { calM = 1; calY++; } calSel = (calY === t.y && calM === t.m) ? t.d : 1; render(); }; return b; };
+  const title = el('div', 'cal-title'); title.append(el('b', '', M[0] + ' ' + calY), el('span', 'am', M[1]));
+  nav.append(step('Previous month', -1), title, step('Next month', 1)); v.append(nav);
+  if (!(calY === t.y && calM === t.m)) { const tb = el('button', 'chip'); tb.type = 'button'; tb.textContent = 'Back to today'; tb.style.marginBottom = '12px'; tb.onclick = () => { calY = t.y; calM = t.m; calSel = t.d; render(); }; v.append(tb); }
+  const grid = el('div', 'cal-grid');
+  ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach(w => grid.append(el('span', 'cal-wd', w)));
+  const first = ECAL.weekday(ECAL.jdnE(calY, calM, 1));
+  for (let i = 0; i < first; i++) grid.append(el('span', 'cal-blank'));
+  const cells = {};
+  for (let d = 1; d <= nd; d++) {
+    const its = ECAL.items(ECAL.jdnE(calY, calM, d)), feast = its.some(i => i.feast), has = hymnsFor(its).length > 0;
+    const b = el('button', 'cal-day' + (feast ? ' feast' : '') + (d === calSel ? ' sel' : '') + (calY === t.y && calM === t.m && d === t.d ? ' today' : '')); b.type = 'button'; b.textContent = d;
+    b.setAttribute('aria-label', M[0] + ' ' + d + (its.length ? ': ' + its.map(i => i.en).join(', ') : '')); b.setAttribute('aria-pressed', d === calSel);
+    if (feast || has) b.append(el('i', 'dot'));
+    b.onclick = () => { calSel = d; Object.values(cells).forEach(x => { x.classList.remove('sel'); x.setAttribute('aria-pressed', false); }); b.classList.add('sel'); b.setAttribute('aria-pressed', true); drawDetail(); };
+    cells[d] = b; grid.append(b);
+  }
+  v.append(grid);
+  const feasts = []; for (let d = 1; d <= nd; d++) ECAL.items(ECAL.jdnE(calY, calM, d)).forEach(i => { if (i.feast) feasts.push([d, i]); });
+  if (feasts.length) {
+    v.append(el('h2', 'sec', 'Feasts this month'));
+    const fl = el('div', 'cal-feasts');
+    feasts.forEach(([d, i]) => { const b = el('button', 'feastrow'); b.type = 'button'; b.append(el('b', '', String(d)), el('span', '', i.en), el('em', 'am', i.am)); b.onclick = () => { cells[d].click(); detail.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; fl.append(b); });
+    v.append(fl);
+  }
+  const detail = el('div', 'cal-detail'); v.append(detail);
+  function drawDetail() {
+    detail.replaceChildren();
+    const j = ECAL.jdnE(calY, calM, calSel), g = ECAL.gFromJdn(j), its = ECAL.items(j);
+    detail.append(el('h2', 'sec', M[0] + ' ' + calSel + ' · ' + M[1] + ' ' + calSel));
+    detail.append(el('p', 'muted cal-greg', new Date(g.y, g.m - 1, g.d).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })));
+    if (its.length) { const names = el('div', 'today-names'); its.forEach(i => names.append(dayChip(i))); detail.append(names); }
+    else detail.append(el('p', 'muted', 'No saint is assigned to this day.'));
+    const hs = hymnsFor(its);
+    if (hs.length) { const list = el('div', 'list ctxlist'); list._ids = hs.map(s => s.id); hs.forEach(s => list.append(row(s))); detail.append(el('h3', 'today-h', 'Hymns for this day'), list); }
+    else if (its.length) detail.append(el('p', 'muted', 'No hymns are saved for this day yet.'));
+  }
+  drawDetail();
+};
+
 let hq = '', hf = 'all';
 
 function heroCard(s) {
@@ -274,8 +357,8 @@ function heroCard(s) {
 views.home = v => {
   v.append(slot(false));
   if (SONGS[0]) v.append(heroCard(SONGS[0]));
-  const hd = hymnOfDay();
-  if (hd) { const box = el('div', 'list ctxlist'); box._ids = [hd.id]; box.append(row(hd)); v.append(section('Hymn of the day', box)); }
+  if (HAS_CAL) v.append(section('Today', todayBlock(), '#/calendar', 'Calendar'));
+  else { const hd = hymnOfDay(); if (hd) { const box = el('div', 'list ctxlist'); box._ids = [hd.id]; box.append(row(hd)); v.append(section('Hymn of the day', box)); } }
   const av = el('div', 'scroller');
   SAINT_LIST.forEach(([k, label]) => {
     const a = el('a', 'av'); a.href = '#/saint/' + k; a.append(img('s/' + k + '.jpg', false, true), el('span', '', label), el('em', 'am', SAINT_AM[k] || ''), el('small', '', saintCount(k) + ' hymn' + (saintCount(k) === 1 ? '' : 's'))); av.append(a);
@@ -284,8 +367,6 @@ views.home = v => {
   if (SONGS.length > 1) v.append(section('More new hymns', scroller(SONGS.slice(1, 11)), '#/hymns'));
   const rec = recent.slice(0, 10).map(id => byId[id]).filter(Boolean);
   if (rec.length) v.append(section('Recently played', scroller(rec)));
-  const cols = SONGS.filter(s => s.c).slice(0, 10);
-  if (cols.length) v.append(section('Collections', scroller(cols), '#/hymns'));
   const all = el('a', 'btn', 'See all ' + SONGS.length + ' hymns'); all.href = '#/hymns'; all.style.marginTop = '24px'; v.append(all);
   const vf = el('div', 'verse-foot'); vf.append(el('p', '', '“Now therefore write this song for yourselves, and teach it to the children.”'), el('small', '', 'Deuteronomy 31:19')); v.append(vf);
 };
@@ -632,9 +713,9 @@ const share = s => sendShare({ title: s.main, text: s.main + ' · Mezmur Debter 
 
 /* ---------- router + chrome ---------- */
 const TABS = [['home', 'Home'], ['hymns', 'Hymns'], ['saints', 'Saints'], ['library', 'Library'], ['more', 'More']];
-const TAB_OF = { home: 'home', hymns: 'hymns', play: 'hymns', saints: 'saints', saint: 'saints', saved: 'library', library: 'library', playlist: 'library', shared: 'library', more: 'more' };
-const TITLE = { hymns: 'Hymns', saints: 'Saints and feasts', saved: 'Saved hymns', library: 'Library', more: 'More', play: 'Now playing' };
-const PARENT = { play: '#/hymns', saint: '#/saints', saved: '#/library', playlist: '#/library', shared: '#/library' };
+const TAB_OF = { home: 'home', hymns: 'hymns', play: 'hymns', saints: 'saints', saint: 'saints', saved: 'library', library: 'library', playlist: 'library', shared: 'library', calendar: 'home', more: 'more' };
+const TITLE = { hymns: 'Hymns', saints: 'Saints and feasts', saved: 'Saved hymns', library: 'Library', calendar: 'Calendar', more: 'More', play: 'Now playing' };
+const PARENT = { play: '#/hymns', saint: '#/saints', saved: '#/library', playlist: '#/library', shared: '#/library', calendar: '#/home' };
 let route = { name: 'home', arg: null }, navCount = 0, curKey = location.hash, scrolls = {};
 // Moving between pages replaces the address instead of adding to the browser history, so there is no swipe-back to a previous page
 const stack = [];
