@@ -1,4 +1,11 @@
-node_modules/
-www/
-.DS_Store
-new_videos.json
+# Files the website does not need. Cloudflare leaves these off the public site.
+.assetsignore
+.git
+.github
+.gitignore
+scripts
+wrangler.jsonc
+capacitor.config.json
+node_modules
+package.json
+package-lock.json

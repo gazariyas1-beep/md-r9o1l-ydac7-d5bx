@@ -1,0 +1,12 @@
+/* Background: the hymn's own picture, blurred and dimmed, behind the whole app */
+:root{--artveil:rgba(244,245,249,.80);--artveil-read:rgba(244,245,249,.90)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--artveil:rgba(8,11,28,.62);--artveil-read:rgba(8,11,28,.80)}}
+:root[data-theme="dark"]{--artveil:rgba(8,11,28,.62);--artveil-read:rgba(8,11,28,.80)}
+#artbg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .6s}
+#artbg.ready{opacity:1}
+#artbg i{position:absolute;inset:-12%;background:center/cover no-repeat;filter:blur(48px) saturate(140%);opacity:0;transition:opacity .8s}
+#artbg i.on{opacity:1}
+/* the veil keeps text readable; it is stronger on the hymn page, where the lyrics are */
+#artbg::after{content:"";position:absolute;inset:0;background:var(--artveil)}
+body[data-route="play"] #artbg::after{background:var(--artveil-read)}
+@media (prefers-reduced-motion:reduce){#artbg,#artbg i{transition:none}}
