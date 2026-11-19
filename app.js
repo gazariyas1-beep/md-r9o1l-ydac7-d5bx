@@ -762,11 +762,17 @@ function drawBar() {
   }
   bar.append(inner);
 }
+let artKey = '';
+function artBg() {   // soft blurred cover of the newest hymn behind the whole app
+  const a = $('#artbg'), s = SONGS[0]; if (!a || !s) return;
+  const u = art(s); if (u === artKey) return; artKey = u;
+  const im = new Image(); im.onload = () => { a.style.backgroundImage = 'url("' + u + '")'; a.classList.add('on'); }; im.src = u;
+}
 function render() {
   route = parse();
   const v = $('#view'); v.replaceChildren();
   document.title = route.name === 'play' && byId[route.arg] ? byId[route.arg].main + ' · Mezmur Debter' : 'Mezmur Debter Tewahedo';
-  drawBar(); drawTabs(); views[route.name](v);
+  drawBar(); drawTabs(); views[route.name](v); artBg();
   const y = route.name === 'play' ? 0 : (scrolls[location.hash] || 0);
   requestAnimationFrame(() => window.scrollTo(0, y));
 }

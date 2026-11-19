@@ -41,6 +41,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--ui)
 /* soft gold glow behind the app; the lyrics page stays flat so reading is easy */
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--glow),linear-gradient(var(--bgtop),var(--bgbot))}
 body[data-route="play"]::before{display:none}
+#artbg{position:fixed;inset:-60px;z-index:-1;pointer-events:none;background:center/cover no-repeat;filter:blur(46px) saturate(1.5);opacity:0;transition:opacity .6s ease;transform:translateZ(0)}
+#artbg.on{opacity:.55}
+body[data-route="play"] #artbg{display:none}
+:root:not([data-theme="dark"]) #artbg.on{opacity:.38}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #artbg.on{opacity:.5}}
+:root[data-theme="dark"] #artbg.on{opacity:.5}
 a{color:inherit}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:3px solid #E0A93B;outline-offset:2px}
@@ -296,6 +302,7 @@ h2.sec a{font-size:.88rem;font-weight:500;color:var(--muted);text-decoration:non
 <body>
 <header id="bar"></header>
 <div id="offline" role="status" hidden>You’re offline. Lyrics and saved hymns still work, but videos need the internet.</div>
+<div id="artbg" aria-hidden="true"></div>
 <main id="view" tabindex="-1"></main>
 <nav id="tabs" aria-label="Main"></nav>
 <div id="toast" role="status" aria-live="polite"></div>
