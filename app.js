@@ -763,8 +763,8 @@ function drawBar() {
   bar.append(inner);
 }
 let artKey = '';
-function artBg() {   // soft blurred cover of the newest hymn behind the whole app
-  const a = $('#artbg'), s = SONGS[0]; if (!a || !s) return;
+function artBg() {   // soft blurred cover behind the whole app: the playing hymn, otherwise the newest one
+  const a = $('#artbg'), s = (route.name === 'play' && byId[route.arg]) || SONGS[0]; if (!a || !s) return;
   const u = art(s); if (u === artKey) return; artKey = u;
   const im = new Image(); im.onload = () => { a.style.backgroundImage = 'url("' + u + '")'; a.classList.add('on'); }; im.src = u;
 }

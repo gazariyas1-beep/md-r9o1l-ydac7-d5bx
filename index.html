@@ -43,7 +43,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 body[data-route="play"]::before{display:none}
 #artbg{position:fixed;inset:-60px;z-index:-1;pointer-events:none;background:center/cover no-repeat;filter:blur(46px) saturate(1.5);opacity:0;transition:opacity .6s ease;transform:translateZ(0)}
 #artbg.on{opacity:.55}
-body[data-route="play"] #artbg{display:none}
 :root:not([data-theme="dark"]) #artbg.on{opacity:.38}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #artbg.on{opacity:.5}}
 :root[data-theme="dark"] #artbg.on{opacity:.5}
