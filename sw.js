@@ -1,13 +1,9 @@
-// New-hymn alerts: lets OneSignal show notifications even when the app is closed.
-// OneSignal's code is only loaded once an App ID has been set in config.js.
-try {
-  importScripts('config.js');
-  if (self.APP_CONFIG && self.APP_CONFIG.oneSignalAppId) importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js');
-} catch (e) {}
+// New-hymn alerts: lets OneSignal show notifications even when the app is closed
+try { importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js'); } catch (e) {}
 
 const CACHE = 'mezmur-app-v30';
 const ROOT = new URL('./', self.registration.scope).href;
-const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'config.js', 'calendar.js', 'artwork.js', 'artwork.css', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
+const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'config.js', 'calendar.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(p => new URL(p, ROOT).href))));

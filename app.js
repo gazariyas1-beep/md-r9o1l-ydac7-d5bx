@@ -346,12 +346,12 @@ function heroCard(s) {
   const hi = s.b ? img(art(s), true, true) : ytImg(s, true, true);
   hi.classList.add('fade'); hi.setAttribute('fetchpriority', 'high');          // fade in once loaded: no blank box or broken-picture flash
   hi.addEventListener('load', () => { if (hi.naturalWidth >= 200) hi.classList.add('on'); });
-  a.append(hi);
-  a.append(el('span', 'hero-new', 'New'));
+  const box = el('div', 'hero-img'); box.append(hi, el('span', 'hero-new', 'New')); a.append(box);
+  const bar = el('div', 'hero-bar');
   const txt = el('span', 'hero-txt'); txt.append(el('b', '', s.main));
-  const meta = [s.sub, s.d].filter(Boolean).join(' · '); if (meta) txt.append(el('small', '', meta));
-  a.append(txt);
-  const pb = el('span', 'hero-play'); pb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>'; a.append(pb);
+  const meta = [s.sub, s.d].filter(Boolean).join(' \u00b7 '); if (meta) txt.append(el('small', '', meta));
+  const pb = el('span', 'hero-play'); pb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
+  bar.append(txt, pb); a.append(bar);
   return a;
 }
 views.home = v => {
