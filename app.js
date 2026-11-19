@@ -345,7 +345,9 @@ function heroCard(s) {
   const a = el('a', 'hero'); a.href = '#/play/' + s.id; a.setAttribute('aria-label', 'Play ' + s.main);
   const hi = s.b ? img(art(s), true, true) : ytImg(s, true, true);
   hi.classList.add('fade'); hi.setAttribute('fetchpriority', 'high');          // fade in once loaded: no blank box or broken-picture flash
-  hi.addEventListener('load', () => { if (hi.naturalWidth >= 200) hi.classList.add('on'); });
+  const bg = el('img', 'hero-bg'); bg.alt = ''; bg.setAttribute('aria-hidden', 'true');
+  hi.addEventListener('load', () => { if (hi.naturalWidth >= 200) { hi.classList.add('on'); bg.src = hi.currentSrc || hi.src; } });
+  a.append(bg);
   const box = el('div', 'hero-img'); box.append(hi, el('span', 'hero-new', 'New')); a.append(box);
   const bar = el('div', 'hero-bar');
   const txt = el('span', 'hero-txt'); txt.append(el('b', '', s.main));
