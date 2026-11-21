@@ -45,3 +45,26 @@
   addEventListener('hashchange', update);
   update();
 })();
+
+// Home layout: keep the original order (featured hymn, Saints and feasts, More new hymns)
+// by moving "Hymn of the day" down to sit after "More new hymns".
+(() => {
+  'use strict';
+  const view = document.getElementById('view');
+  if (!view) return;
+  const isHome = () => !location.hash || /^#\/?(home)?$/.test(location.hash);
+  const heading = name => [...view.querySelectorAll(':scope > h2.sec')]
+    .find(h => (h.firstChild && h.firstChild.textContent || h.textContent).trim() === name);
+
+  function arrange() {
+    if (!isHome()) return;
+    const day = heading('Hymn of the day'), more = heading('More new hymns');
+    if (!day || !more) return;
+    if (day.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_PRECEDING) return;   // already moved
+    const dayBody = day.nextElementSibling, moreBody = more.nextElementSibling;
+    if (!dayBody || !moreBody) return;
+    moreBody.after(day, dayBody);
+  }
+  new MutationObserver(arrange).observe(view, { childList: true });
+  arrange();
+})();
