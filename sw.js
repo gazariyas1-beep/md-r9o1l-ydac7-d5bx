@@ -5,9 +5,9 @@ try {
   if (self.APP_CONFIG && self.APP_CONFIG.oneSignalAppId) importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js');
 } catch (e) {}
 
-const CACHE = 'mezmur-app-v32';
+const CACHE = 'mezmur-app-v35';
 const ROOT = new URL('./', self.registration.scope).href;
-const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'config.js', 'calendar.js', 'artwork.js', 'artwork.css', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
+const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'config.js', 'calendar.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(p => new URL(p, ROOT).href))));
