@@ -553,16 +553,7 @@ views.play = v => {
   if (!ctx || !ctx.includes(s.id)) { ctx = SONGS.map(x => x.id); ctxInfo = null; }
   const token = ++playToken, ci = ctx.indexOf(s.id), nextSong = byId[ctx[ci + 1]], auto = !!ctxInfo && !isNative && store.get('autoNext', true);
 
-  const frame = el('div', 'frame');
-  if (navigator.onLine) {
-    const f = el('iframe'); const wantApi = auto && !!nextSong;
-    f.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(s.v) + '?playsinline=1&rel=0' + (wantApi ? '&enablejsapi=1&origin=' + encodeURIComponent(location.origin) : '') + (wantAutoplay ? '&autoplay=1' : '');
-    wantAutoplay = false;
-    if (wantApi) loadYT().then(YT => { new YT.Player(f, { events: { onStateChange: e => { if (e.data === 0 && token === playToken && store.get('autoNext', true)) { wantAutoplay = true; go('#/play/' + nextSong.id); } } } }); }).catch(() => {});
-    f.title = s.main; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
-    frame.append(f);
-  } else frame.append(el('p', '', 'Connect to the internet to play this video.'));
-  v.append(frame);
+  showFrame(s, token, nextSong, auto);
   if (ctxInfo) { const pf = el('p', 'playfrom'); pf.append(document.createTextNode('Playing from '), el('b', '', ctxInfo.name + ' · ' + (ci + 1) + ' of ' + ctx.length)); v.append(pf); }
   v.append(el('h1', 'ptitle', s.main));
   if (s.sub) v.append(el('p', 'psub', s.sub));
@@ -643,6 +634,38 @@ function openAddSheet(s) {
     list.append(nb);
   };
   draw();
+}
+
+
+// The video lives outside the page view, so when a hymn ends the SAME player loads the next one.
+// (A brand-new frame is blocked from autoplaying by phones; the same player is allowed to carry on.)
+let ytPlayer = null, curNext = null, curToken = 0, advancing = false, frameApi = false;
+function hideFrame() {
+  const w = $('#pwrap'); if (!w) return;
+  w.hidden = true; if (ytPlayer) { try { ytPlayer.destroy(); } catch (e) {} } ytPlayer = null; frameApi = false; w.firstChild.replaceChildren();
+}
+function showFrame(s, token, nextSong, auto) {
+  const w = $('#pwrap'), box = w.firstChild; w.hidden = false;
+  curNext = auto ? nextSong : null; curToken = token;
+  if (advancing && ytPlayer && frameApi && ytPlayer.loadVideoById) {
+    advancing = false; wantAutoplay = false;
+    try { ytPlayer.loadVideoById(s.v); box.querySelector('iframe').title = s.main; return; } catch (e) {}
+  }
+  advancing = false;
+  if (ytPlayer) { try { ytPlayer.destroy(); } catch (e) {} ytPlayer = null; }
+  box.replaceChildren(); frameApi = false;
+  if (!navigator.onLine) { box.append(el('p', '', 'Connect to the internet to play this video.')); return; }
+  const f = el('iframe'); const wantApi = auto && !!nextSong;
+  f.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(s.v) + '?playsinline=1&rel=0' + (wantApi ? '&enablejsapi=1&origin=' + encodeURIComponent(location.origin) : '') + (wantAutoplay ? '&autoplay=1' : '');
+  wantAutoplay = false;
+  f.title = s.main; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+  box.append(f);
+  if (wantApi) { frameApi = true; loadYT().then(YT => {
+    if (!f.isConnected) return;
+    ytPlayer = new YT.Player(f, { events: { onStateChange: e => {
+      if (e.data === 0 && curNext && store.get('autoNext', true)) { advancing = true; go('#/play/' + curNext.id); }
+    } } });
+  }).catch(() => {}); }
 }
 
 let ytP = null;
@@ -772,6 +795,7 @@ function render() {
   route = parse();
   const v = $('#view'); v.replaceChildren();
   document.title = route.name === 'play' && byId[route.arg] ? byId[route.arg].main + ' · Mezmur Debter' : 'Mezmur Debter Tewahedo';
+  if (route.name !== 'play') hideFrame();
   drawBar(); drawTabs(); views[route.name](v); artBg();
   const y = route.name === 'play' ? 0 : (scrolls[location.hash] || 0);
   requestAnimationFrame(() => window.scrollTo(0, y));
