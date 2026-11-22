@@ -295,6 +295,9 @@ h2.sec a{font-size:.88rem;font-weight:500;color:var(--muted);text-decoration:non
 .frame{max-height:72vh}
 @media (orientation:landscape) and (max-height:500px){:root{--tabh:76px}#tabs{height:54px;border-radius:27px}.glass-ind{border-radius:22px}#tabs a>span:last-child{display:none}}
 [hidden]{display:none!important}
+/* the hymn video sits above the page so the same player can carry on to the next hymn */
+#pwrap{max-width:720px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+#pwrap:not([hidden])+#view{padding-top:0}
 
 /* ---- design fixes ---- */
 /* "New" sits above the title instead of on the picture */
@@ -309,6 +312,9 @@ h2.sec a{font-size:.88rem;font-weight:500;color:var(--muted);text-decoration:non
 .cal-day:not(.feast) .dot{display:none}
 /* rows of cards: wider cards that stop at the left edge */
 .card{flex-basis:78%;max-width:300px}
+/* every card the same height: one line of title, one line of subtitle (long titles end in …) */
+.scroller{align-items:flex-start}
+.card b{display:block;-webkit-line-clamp:unset;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .scroller{scroll-padding-inline:16px}
 /* Library: heart in the middle of its square */
 .mos.favtile{grid-template-columns:1fr;grid-template-rows:1fr}
@@ -331,6 +337,7 @@ body[data-route="play"]::after{display:none}
 <header id="bar"></header>
 <div id="offline" role="status" hidden>You’re offline. Lyrics and saved hymns still work, but videos need the internet.</div>
 <div id="artbg" aria-hidden="true"></div>
+<div id="pwrap" hidden><div class="frame"></div></div>
 <main id="view" tabindex="-1"></main>
 <nav id="tabs" aria-label="Main"></nav>
 <div id="toast" role="status" aria-live="polite"></div>
