@@ -107,9 +107,10 @@
       let x0 = 0, x1 = W - 1;
       while (x0 < W / 2 && colDark(x0)) x0++;
       while (x1 > W / 2 && colDark(x1)) x1--;
-      if (x0 < W * 0.08 && x1 > W * 0.92) return;              // no side bars
+      const left = x0, right = W - 1 - x1;
+      if (left < W * 0.08 || right < W * 0.08 || Math.abs(left - right) > 3) return;   // only real black bars: on both sides, the same width
       const box = img.parentElement; if (!box) return;
-      const r = img.naturalWidth / img.naturalHeight, R = box.clientWidth / Math.max(1, box.clientHeight);
+      const r = img.naturalWidth / img.naturalHeight, R = 16 / 9;   // picture boxes are always 16:9; measuring them fails before they are laid out
       const cx = ((x0 + x1 + 1) / 2) / W, wPct = (r / R) * 100;
       // the blurred fill is the picture part only, enlarged to cover the whole box
       const cw = (x1 - x0 + 1) / W, s = Math.max(1, 100 / (wPct * cw)), fw = wPct * s;
