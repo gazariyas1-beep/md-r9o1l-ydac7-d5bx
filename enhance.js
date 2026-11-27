@@ -1,3 +1,15 @@
+// App feel: the page itself never scrolls; the area between the top bar and tab bar does.
+// app.js scrolls with window.scrollTo / window.scrollY, so point those at that area.
+(() => {
+  const sc = document.getElementById('scroll');
+  if (!sc) return;
+  window.scrollTo = (a, b) => { if (a && typeof a === 'object') sc.scrollTo(a); else sc.scrollTo(a || 0, b || 0); };
+  try {
+    Object.defineProperty(window, 'scrollY', { configurable: true, get: () => sc.scrollTop });
+    Object.defineProperty(window, 'pageYOffset', { configurable: true, get: () => sc.scrollTop });
+  } catch (e) {}
+})();
+
 // Small additions on top of app.js, applied after it draws each screen:
 // Home: "New" label above the title, a one-line Today strip instead of the big calendar,
 //       no repeat of the featured hymn in Recently played.

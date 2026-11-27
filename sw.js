@@ -5,7 +5,7 @@ try {
   if (self.APP_CONFIG && self.APP_CONFIG.oneSignalAppId) importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js');
 } catch (e) {}
 
-const CACHE = 'mezmur-app-v42';
+const CACHE = 'mezmur-app-v44';
 const ROOT = new URL('./', self.registration.scope).href;
 const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'config.js', 'calendar.js', 'enhance.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 
