@@ -127,6 +127,16 @@
   }
   function pictures() { view.querySelectorAll('.thumb img:not(.bars-fill)').forEach(fixBars); }
 
+  /* ---------- Saints tab: Gondar cross ---------- */
+  const GONDAR = '<path d="M12 5.5v13M7.5 10h9"/><path d="M12 2.5c1.2 1 1.2 2 0 3-1.2-1-1.2-2 0-3zM12 18.5c1.2 1 1.2 2 0 3-1.2-1-1.2-2 0-3zM4.5 10c1-1.2 2-1.2 3 0-1 1.2-2 1.2-3 0zM16.5 10c1-1.2 2-1.2 3 0-1 1.2-2 1.2-3 0z"/>';
+  function saintsIcon() {
+    const s = document.querySelector('#tabs a[href="#/saints"] svg');
+    if (s && !s.dataset.gondar) { s.innerHTML = GONDAR; s.dataset.gondar = '1'; }
+  }
+  const tabsEl = document.getElementById('tabs');
+  if (tabsEl) new MutationObserver(saintsIcon).observe(tabsEl, { childList: true, subtree: true });
+  saintsIcon();
+
   /* ---------- run after every screen the app draws ---------- */
   let busy = false;
   function run() {
