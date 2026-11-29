@@ -298,7 +298,11 @@ h2.sec a{font-size:.88rem;font-weight:500;color:var(--muted);text-decoration:non
 /* app feel: the top bar and tab bar never move; only the middle scrolls, with the phone's own small bounce at the ends */
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 #bar{position:fixed;left:0;right:0;top:0}
-#scroll{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-top:calc(56px + env(safe-area-inset-top))}
+#scroll{position:fixed;left:0;right:0;bottom:0;top:calc(56px + env(safe-area-inset-top) + var(--pin,0px));overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#scroll .tools{top:0}
+#pinbar{position:fixed;left:0;right:0;top:calc(56px + env(safe-area-inset-top));z-index:15;background:var(--bga);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#pinbar .tools{position:static;max-width:720px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#pinbar,#pinbar .chips{touch-action:pan-x}
 #bar,#bar *,#tabs,#tabs *{touch-action:none}
 /* the hymn video sits above the page so the same player can carry on to the next hymn */
 #pwrap{max-width:720px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}

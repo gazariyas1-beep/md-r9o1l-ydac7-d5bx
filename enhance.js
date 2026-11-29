@@ -137,6 +137,17 @@
   if (tabsEl) new MutationObserver(saintsIcon).observe(tabsEl, { childList: true, subtree: true });
   saintsIcon();
 
+  /* ---------- Hymns: search and filters pinned under the top bar, outside the scrolling list ---------- */
+  let pin = document.getElementById('pinbar');
+  if (!pin) { pin = el('div'); pin.id = 'pinbar'; pin.hidden = true; const bar = document.getElementById('bar'); if (bar) bar.after(pin); }
+  const setPin = () => document.documentElement.style.setProperty('--pin', (pin.hidden ? 0 : pin.offsetHeight) + 'px');
+  function pinTools() {
+    const tools = view.querySelector(':scope > .tools');
+    if (route() === 'hymns' && tools) { pin.replaceChildren(tools); pin.hidden = false; setPin(); }
+    else if (route() !== 'hymns' && !pin.hidden) { pin.replaceChildren(); pin.hidden = true; setPin(); }
+  }
+  addEventListener('resize', setPin);
+
   /* ---------- run after every screen the app draws ---------- */
   let busy = false;
   function run() {
@@ -145,6 +156,7 @@
       const r = route();
       if (r === 'home') { homeNew(); todayStrip(); noRepeat(); }
       if (r === 'library') libraryRecent();
+      pinTools();
       pictures();
     } finally { busy = false; }
   }
