@@ -121,11 +121,11 @@ const art = s => s.b ? 'b/' + s.id + '.jpg' : thumb(s);
 /* ---------- saved + recent ---------- */
 let favs = new Set(store.get('favs', []));
 let recent = store.get('recent', []);
-const saveFavs = () => store.set('favs', [...favs]);
+const saveFavs = () => { store.set('favs', [...favs]); acctPush(); };
 
 /* ---------- playlists (kept on the phone) ---------- */
 let playlists = store.get('playlists', []);
-const savePL = () => store.set('playlists', playlists);
+const savePL = () => { store.set('playlists', playlists); acctPush(); };
 const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const plById = id => playlists.find(p => p.id === id);
 const secs = d => (d || '').split(':').filter(Boolean).reduce((x, n) => x * 60 + (Number(n) || 0), 0);
@@ -212,6 +212,26 @@ function section(title, node, moreHref, moreText) {
 function empty(icon, text) {
   const d = el('div', 'empty'); d.innerHTML = svg(icon); d.append(el('p', '', text)); return d;
 }
+
+/* ---------- skeleton screens: grey shapes of what is coming, shown while it loads ---------- */
+function skel(kind) {
+  const d = el('div', 'skel ' + kind); d.setAttribute('role', 'status');
+  d.append(el('span', 'vh', 'Loading…'));
+  const bone = (cls, box) => { const x = el('span', 'sk ' + cls); x.setAttribute('aria-hidden', 'true'); (box || d).append(x); return x; };
+  const skRow = () => { const r = el('div', 'sk-r'); bone('sk-thumb', r); const t = el('div', 'sk-t'); bone('sk-line w80', t); bone('sk-line w50 sm', t); r.append(t); d.append(r); };
+  if (kind === 'play') {
+    bone('sk-video'); bone('sk-line w70 lg'); bone('sk-line w40');
+    const r = el('div', 'sk-acts'); bone('sk-btn', r); bone('sk-btn', r); d.append(r);
+    bone('sk-line w30 lg gap'); [90, 75, 85, 60, 80, 70].forEach(w => bone('sk-line w' + w));
+  } else if (kind === 'acct') {
+    const r = el('div', 'sk-r'); bone('sk-avatar', r); const t = el('div', 'sk-t'); bone('sk-line w60', t); bone('sk-line w40 sm', t); r.append(t); d.append(r);
+    bone('sk-line w90'); bone('sk-btn wide');
+  } else { for (let i = 0; i < 6; i++) skRow(); }
+  return d;
+}
+// Pictures shimmer until they arrive; one that cannot load settles to a plain tile instead of shimmering forever
+document.addEventListener('load', e => { const i = e.target; if (i.tagName === 'IMG') { i.classList.add('ld'); if (i.parentNode && i.parentNode.classList) i.parentNode.classList.add('ld'); } }, true);
+document.addEventListener('error', e => { const i = e.target; if (i.tagName === 'IMG') setTimeout(() => { if (i.style.visibility === 'hidden') { i.classList.add('noimg'); if (i.parentNode && i.parentNode.classList) i.parentNode.classList.add('noimg'); } }, 0); }, true);
 
 /* ---------- install ---------- */
 const ua = navigator.userAgent;
@@ -423,6 +443,7 @@ views.library = v => {
   const lrow = (href, cover, name, sub) => { const a = el('a', 'lrow'); a.href = href; const tx = el('span', 'pltext'); tx.append(el('b', '', name), el('small', '', sub)); const ch = el('span', 'lchev'); ch.innerHTML = svg('chev'); a.append(cover, tx, ch); return a; };
   const nSaved = [...favs].filter(id => byId[id]).length, ft = el('span', 'mos s64 favtile'); ft.innerHTML = svg('saved', 'on');
   v.append(lrow('#/saved', ft, 'Saved hymns', nSaved + ' hymn' + (nSaved === 1 ? '' : 's')));
+  if (accountOn && !acct.user && !store.get('signedIn', false)) { const n = el('a', 'link synclink', 'Sign in to keep these on all your devices'); n.href = '#/login'; v.append(n); }
   v.append(el('h2', 'sec', 'Your playlists'));
   if (!playlists.length) v.append(el('p', 'muted pl-hint', 'Make a playlist to group hymns for Sunday, a fasting season, or the car. Open any hymn and tap Add to playlist.'));
   playlists.forEach(p => v.append(lrow('#/playlist/' + p.id, mosaic(p.ids, 's64'), p.name, plMeta(p.ids))));
@@ -503,6 +524,7 @@ views.more = v => {
     zs.append(b);
   });
   gz.append(zs);
+  const ga = accountGroup(); if (ga) v.append(ga);
   v.append(g1, gz, slot(true));
   const g2 = el('div', 'group'); g2.append(el('h3', '', 'About'), el('p', '', 'Mezmur Debter Tewahedo shares Ethiopian and Eritrean Orthodox Tewahedo hymns. Every hymn here plays its video inside the app, and the words are written out so you can sing along.'));
   const g4 = el('div', 'group'); g4.append(el('h3', '', 'Share the app'), el('p', '', 'Send the app to family and friends.'));
@@ -541,14 +563,14 @@ views.more = v => {
     bOff.onclick = async () => { await push.turnOff(); show(false); toast('New hymn alerts are off'); };
     sg2.append(bOff, bOn); g7.append(sg2); v.append(g7);
   }
-  const g6 = el('div', 'group'); g6.append(el('h3', '', 'Privacy'), el('p', '', 'This app has no accounts and collects no personal information.'));
+  const g6 = el('div', 'group'); g6.append(el('h3', '', 'Privacy'), el('p', '', accountOn ? 'Accounts are optional. If you sign in, your email and your saved hymns and playlists are stored so they sync between your devices. Nothing else is collected.' : 'This app has no accounts and collects no personal information.'));
   const pa = el('a', 'link', 'Read the privacy policy'); pa.href = 'privacy.html'; pa.target = '_blank'; pa.rel = 'noopener'; g6.append(pa);
   v.append(g3, g6, el('p', 'foot', 'ይህችን መዝሙር ለእናንተ ጻፉ'));
 };
 
 views.play = v => {
   const s = byId[route.arg];
-  if (!s) { v.append(empty('hymns', syncing ? 'Loading this hymn…' : 'That hymn was not found.')); return; }
+  if (!s) { v.append(syncing ? skel('play') : empty('hymns', 'That hymn was not found.')); return; }
   recent = [s.id, ...recent.filter(x => x !== s.id)].slice(0, 12); store.set('recent', recent);
   if (!ctx || !ctx.includes(s.id)) { ctx = SONGS.map(x => x.id); ctxInfo = null; }
   const token = ++playToken, ci = ctx.indexOf(s.id), nextSong = byId[ctx[ci + 1]], auto = !!ctxInfo && !isNative && store.get('autoNext', true);
@@ -736,11 +758,204 @@ async function sendShare(data) {
 const appUrl = () => location.origin + location.pathname;
 const share = s => sendShare({ title: s.main, text: s.main + ' · Mezmur Debter Tewahedo', url: appUrl() + '#/play/' + s.id });
 
+/* ---------- account: optional sign-in that keeps saved hymns and playlists on every device ----------
+   Uses Firebase (set APP_CONFIG.firebase in config.js). With no Firebase settings, none of this shows.
+   The store apps skip it for now: Google's sign-in window does not open inside them. */
+const FB = (window.APP_CONFIG && window.APP_CONFIG.firebase) || null;
+const FB_SDK = 'https://www.gstatic.com/firebasejs/11.0.2/';
+const accountOn = !!(FB && FB.apiKey) && !isNative;
+const acct = { user: null, ready: false, failed: false, loading: null, api: null, auth: null, db: null, unsub: null, timer: null };
+const ID_OK = x => typeof x === 'string' && /^[hv][A-Za-z0-9_-]{1,20}$/.test(x);
+function cleanData(d) {
+  d = d || {};
+  const f = Array.isArray(d.favs) ? d.favs.filter(ID_OK) : [];
+  const p = (Array.isArray(d.playlists) ? d.playlists : []).filter(x => x && typeof x.id === 'string').map(x => ({ id: x.id.slice(0, 40), name: String(x.name || 'Playlist').slice(0, 60), ids: (Array.isArray(x.ids) ? x.ids : []).filter(ID_OK) }));
+  return { favs: [...new Set(f)], playlists: p };
+}
+const localData = () => cleanData({ favs: [...favs], playlists });
+function mergeData(remote, local) {         // first sign-in on this phone: keep everything from both sides
+  const favsM = [...remote.favs, ...local.favs.filter(id => !remote.favs.includes(id))];
+  const pls = remote.playlists.map(p => { const l = local.playlists.find(x => x.id === p.id); return l ? { ...p, ids: [...p.ids, ...l.ids.filter(i => !p.ids.includes(i))] } : p; });
+  local.playlists.forEach(l => { if (!pls.some(p => p.id === l.id)) pls.push(l); });
+  return { favs: favsM, playlists: pls };
+}
+function applyData(d) {
+  if (JSON.stringify(d) === JSON.stringify(localData())) return;
+  favs = new Set(d.favs); playlists = d.playlists;
+  store.set('favs', d.favs); store.set('playlists', d.playlists);
+  document.querySelectorAll('.fav[data-id]').forEach(b => { if (byId[b.dataset.id]) setFav(b); });
+  if (['library', 'saved', 'playlist'].includes(route.name) && !$('#sheetbox')) render();
+}
+function acctStart() {
+  if (!accountOn) return Promise.resolve(false);
+  if (acct.loading) return acct.loading;
+  acct.loading = (async () => {
+    const [app, auth, fs] = await Promise.all(['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map(f => import(FB_SDK + f)));
+    const a = app.initializeApp(FB);
+    acct.api = { ...auth, ...fs }; acct.auth = auth.getAuth(a); acct.db = fs.getFirestore(a);
+    auth.onAuthStateChanged(acct.auth, onUser);
+    finishEmailLink();
+    return true;
+  })().catch(() => { acct.failed = true; acct.ready = true; acctRefresh(); return false; });
+  return acct.loading;
+}
+async function onUser(u) {
+  if (acct.unsub) { acct.unsub(); acct.unsub = null; }
+  acct.user = u; store.set('signedIn', !!u);
+  if (u) {
+    const { doc, getDoc, setDoc, onSnapshot, serverTimestamp } = acct.api, ref = doc(acct.db, 'users', u.uid);
+    try {
+      const snap = await getDoc(ref), remote = snap.exists() ? cleanData(snap.data()) : null;
+      const linked = store.get('acctUid', '') === u.uid;      // this phone already holds a copy of this account
+      const data = remote ? (linked ? remote : mergeData(remote, localData())) : localData();
+      applyData(data);
+      if (!remote || !linked) await setDoc(ref, { ...data, updated: serverTimestamp() });
+      store.set('acctUid', u.uid);
+      acct.unsub = onSnapshot(ref, s => { if (s.exists() && !s.metadata.hasPendingWrites) applyData(cleanData(s.data())); });
+    } catch (e) { toast('Could not sync your saved hymns right now'); }
+  }
+  acct.ready = true; acctRefresh();
+}
+function acctPush() {
+  if (!acct.user || !acct.api) return;
+  clearTimeout(acct.timer);
+  acct.timer = setTimeout(() => {
+    const { doc, setDoc, serverTimestamp } = acct.api;
+    setDoc(doc(acct.db, 'users', acct.user.uid), { ...localData(), updated: serverTimestamp() }).catch(() => {});
+  }, 600);
+}
+function acctRefresh() { if (route.name === 'more' || route.name === 'login') { const v = $('#view'); v.replaceChildren(); views[route.name](v); } }
+const AUTH_MSG = {
+  'auth/invalid-email': 'Check the email address and try again.',
+  'auth/network-request-failed': 'No internet connection. Try again when you are online.',
+  'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.',
+  'auth/too-many-requests': 'Too many tries. Wait a few minutes and try again.',
+  'auth/invalid-action-code': 'This sign-in link has expired or was already used. Ask for a new one.',
+  'auth/expired-action-code': 'This sign-in link has expired. Ask for a new one.',
+  'auth/unauthorized-domain': 'Sign-in is not set up for this web address yet.'
+};
+const authErr = e => AUTH_MSG[e && e.code] || 'Something went wrong. Please try again.';
+async function signInGoogle() {
+  if (!(await acctStart())) { toast('Sign-in is not available right now'); return; }
+  const { GoogleAuthProvider, signInWithPopup } = acct.api;
+  try { await signInWithPopup(acct.auth, new GoogleAuthProvider()); toast('Signed in'); go('#/more'); }
+  catch (e) { if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e.code)) toast(authErr(e)); }
+}
+async function sendEmailLink(email) {
+  if (!(await acctStart())) throw { code: 'unavailable' };
+  await acct.api.sendSignInLinkToEmail(acct.auth, email, { url: appUrl() + '?signin=1', handleCodeInApp: true });
+  store.set('signinEmail', email);
+}
+async function finishEmailLink() {
+  const { isSignInWithEmailLink, signInWithEmailLink } = acct.api, href = location.href;
+  if (!isSignInWithEmailLink(acct.auth, href)) return;
+  history.replaceState(null, '', appUrl() + '#/more');
+  let email = store.get('signinEmail', '');
+  if (!email) email = await new Promise(res => {
+    dialog('Confirm your email', 'You opened the sign-in link on a different phone or browser. Type the email you used.', 'Sign in', { input: true, value: '' }, res);
+    const inp = $('#sheetbox input'); if (inp) { inp.type = 'email'; inp.maxLength = 200; inp.placeholder = 'you@example.com'; inp.setAttribute('aria-label', 'Email'); inp.autocomplete = 'email'; }
+    const cancel = $('#sheetbox .btn'); if (cancel) cancel.addEventListener('click', () => res(''));
+    const ov = $('#sheetbox'); if (ov) ov.addEventListener('click', e => { if (e.target === ov) res(''); });
+  });
+  if (email) {
+    try { await signInWithEmailLink(acct.auth, email, href); store.set('signinEmail', ''); toast('Signed in'); }
+    catch (e) { toast(authErr(e)); }
+  }
+  render();
+}
+async function signOutNow() {
+  if (!acct.api) return;
+  if (acct.unsub) { acct.unsub(); acct.unsub = null; }
+  await acct.api.signOut(acct.auth); store.set('acctUid', ''); toast('Signed out. Your saved hymns stay on this phone.');
+}
+async function deleteAccount() {
+  const u = acct.user; if (!u) return;
+  const { doc, deleteDoc, deleteUser } = acct.api;
+  try {
+    if (acct.unsub) { acct.unsub(); acct.unsub = null; }
+    await deleteDoc(doc(acct.db, 'users', u.uid));
+    await deleteUser(u);
+    store.set('acctUid', ''); toast('Your account was deleted');
+  } catch (e) {
+    if (e.code === 'auth/requires-recent-login') { await signOutNow(); toast('For your safety, sign in again, then tap Delete account once more'); go('#/login'); }
+    else toast(authErr(e));
+  }
+}
+const initials = u => ((u.displayName || u.email || '?').trim().split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('') || '?').toUpperCase();
+const G_LOGO = '<svg class="glogo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+
+views.login = v => {
+  const w = el('div', 'auth'), logo = el('img', 'auth-logo'); logo.src = 'icons/icon-192.png'; logo.alt = '';
+  w.append(logo, el('h2', '', 'Mezmur Debter'), el('p', 'muted', 'Sign in to keep your saved hymns and playlists on all your devices.'));
+  v.append(w);
+  if (!accountOn) { w.append(el('p', 'auth-note', 'Sign-in is not available yet.')); return; }
+  acctStart();
+  if (acct.user) {
+    w.append(el('p', 'auth-note', 'You are signed in as ' + (acct.user.email || acct.user.displayName || 'you') + '.'));
+    const b = el('a', 'btn primary', 'Go to my account'); b.href = '#/more'; w.append(b); return;
+  }
+  if (isInApp) w.append(el('p', 'auth-note', 'To sign in with Google, open this page in Safari or Chrome. You can still sign in with your email below.'));
+  else {
+    const g = el('button', 'btn gbtn'); g.type = 'button'; g.innerHTML = G_LOGO + '<span>Continue with Google</span>';
+    g.onclick = async () => { g.disabled = true; await signInGoogle(); g.disabled = false; };
+    const or = el('div', 'auth-or'); or.append(el('span', '', 'or'));
+    w.append(g, or);
+  }
+  const box = el('div', 'auth-email');
+  const drawForm = () => {
+    box.replaceChildren();
+    const f = el('form'); f.noValidate = true;
+    const lab = el('label', 'auth-label', 'Email'); lab.htmlFor = 'authEmail';
+    const inp = el('input', 'search'); inp.id = 'authEmail'; inp.type = 'email'; inp.autocomplete = 'email'; inp.inputMode = 'email'; inp.placeholder = 'you@example.com'; inp.value = store.get('signinEmail', '');
+    const err = el('p', 'auth-err'); err.setAttribute('role', 'alert');
+    const b = el('button', 'btn primary', 'Email me a sign-in link'); b.type = 'submit';
+    f.append(lab, inp, err, b);
+    f.onsubmit = async e => {
+      e.preventDefault(); err.textContent = '';
+      const email = inp.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.textContent = 'Type a full email address, like name@gmail.com.'; inp.focus(); return; }
+      b.disabled = true; b.textContent = 'Sending…';
+      try { await sendEmailLink(email); drawSent(email); }
+      catch (x) { err.textContent = x.code === 'unavailable' ? 'Sign-in is not available right now.' : authErr(x); b.disabled = false; b.textContent = 'Email me a sign-in link'; }
+    };
+    box.append(f);
+  };
+  const drawSent = email => {
+    box.replaceChildren();
+    const c = el('div', 'auth-sent'); c.innerHTML = svg('check');
+    const t = el('p'); t.append('We sent a sign-in link to ', el('b', '', email), '. Open it on this phone to finish signing in. Check your spam folder if you do not see it.');
+    const again = el('button', 'link linkbtn', 'Use a different email'); again.type = 'button'; again.onclick = drawForm;
+    c.append(t, again); box.append(c);
+  };
+  drawForm(); w.append(box);
+  const not = el('button', 'link linkbtn', 'Not now'); not.type = 'button'; not.onclick = () => location.replace(stack.pop() || '#/more');
+  const pp = el('p', 'auth-fine'); const pl = el('a', '', 'privacy policy'); pl.href = 'privacy.html'; pl.target = '_blank'; pl.rel = 'noopener';
+  pp.append('Signing in is optional. See our ', pl, '.');
+  w.append(not, pp);
+};
+function accountGroup() {
+  if (!accountOn) return null;
+  const g = el('div', 'group acct'); g.append(el('h3', '', 'Account'));
+  if (!acct.ready && store.get('signedIn', false)) { acctStart(); g.append(skel('acct')); return g; }
+  if (acct.user) {
+    const u = acct.user, who = el('div', 'acct-who'), av = el('span', 'avatar', initials(u)), tx = el('span');
+    tx.append(el('b', '', u.displayName || u.email || 'Signed in'), el('small', '', u.displayName ? (u.email || '') : 'Signed in'));
+    who.append(av, tx); g.append(who, el('p', '', 'Your saved hymns and playlists are kept on this account and show up on every device you sign in on.'));
+    const r = el('div', 'dlg-actions'), so = el('button', 'btn', 'Sign out'), del = el('button', 'btn danger', 'Delete account');
+    so.type = del.type = 'button';
+    so.onclick = () => signOutNow();
+    del.onclick = () => dialog('Delete your account?', 'This deletes your account and the saved hymns and playlists stored with it. They stay on this phone.', 'Delete', { danger: true }, deleteAccount);
+    r.append(so, del); g.append(r); return g;
+  }
+  g.append(el('p', '', 'Sign in to keep your saved hymns and playlists on all your devices. It is optional.'));
+  const b = el('a', 'btn primary', 'Sign in'); b.href = '#/login'; g.append(b); return g;
+}
+
 /* ---------- router + chrome ---------- */
 const TABS = [['home', 'Home'], ['hymns', 'Hymns'], ['saints', 'Saints'], ['library', 'Library'], ['more', 'More']];
-const TAB_OF = { home: 'home', hymns: 'hymns', play: 'hymns', saints: 'saints', saint: 'saints', saved: 'library', library: 'library', playlist: 'library', shared: 'library', calendar: 'home', day: 'home', more: 'more' };
-const TITLE = { hymns: 'Hymns', saints: 'Saints and feasts', saved: 'Saved hymns', library: 'Library', calendar: 'Calendar', more: 'More', play: 'Now playing' };
-const PARENT = { play: '#/hymns', saint: '#/saints', saved: '#/library', playlist: '#/library', shared: '#/library', calendar: '#/home', day: '#/home' };
+const TAB_OF = { login: 'more', home: 'home', hymns: 'hymns', play: 'hymns', saints: 'saints', saint: 'saints', saved: 'library', library: 'library', playlist: 'library', shared: 'library', calendar: 'home', day: 'home', more: 'more' };
+const TITLE = { login: 'Sign in', hymns: 'Hymns', saints: 'Saints and feasts', saved: 'Saved hymns', library: 'Library', calendar: 'Calendar', more: 'More', play: 'Now playing' };
+const PARENT = { login: '#/more', play: '#/hymns', saint: '#/saints', saved: '#/library', playlist: '#/library', shared: '#/library', calendar: '#/home', day: '#/home' };
 let route = { name: 'home', arg: null }, navCount = 0, curKey = location.hash, scrolls = {};
 // Moving between pages replaces the address instead of adding to the browser history, so there is no swipe-back to a previous page
 const stack = [];
@@ -829,6 +1044,8 @@ scheduleReminders();
 const cachedList = store.get('videosCache', null);
 if (Array.isArray(cachedList)) { const r0 = mergeVideos(cachedList); if (r0.added || r0.filled) rebuild(); }
 render();
+// Signed in before, or arriving from an email sign-in link: start the account in the background
+if (accountOn && (store.get('signedIn', false) || /[?&]oobCode=/.test(location.search))) acctStart();
 
 /* ---------- daily video list (videos.json is kept up to date by the GitHub Action) ---------- */
 function mergeVideos(list) {
