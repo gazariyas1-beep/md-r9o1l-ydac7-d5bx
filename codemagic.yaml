@@ -1,0 +1,61 @@
+# Builds the iPhone app on Codemagic's Macs and uploads it to TestFlight.
+# Set up once in Codemagic (see the steps in native/README.md):
+#   - Team settings > Integrations > Developer Portal: connect an App Store Connect API key, named "Mezmur Debter ASC"
+#   - Environment variables group "firebase": GOOGLE_SERVICE_INFO_PLIST (secure, the file's contents, base64)
+workflows:
+  ios-testflight:
+    name: iPhone app to TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: Mezmur Debter ASC
+    environment:
+      groups:
+        - firebase
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.mezmurdebter.app
+      vars:
+        XCODE_WORKSPACE: native/ios/App/App.xcworkspace
+        XCODE_SCHEME: App
+        APP_STORE_APPLE_ID: 0   # replace with the app's Apple ID number from App Store Connect (App Information)
+      node: 20
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events: []                # builds start only when you press "Start new build"
+    scripts:
+      - name: Install packages
+        script: cd native && npm ci || npm install
+      - name: Copy the app files and sync the iPhone project
+        script: |
+          node build-www.js native/www
+          cd native && npx cap sync ios
+      - name: Add Firebase settings and the Google sign-in link
+        script: |
+          PLIST=native/ios/App/App/GoogleService-Info.plist
+          echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > "$PLIST"
+          REVERSED=$(/usr/libexec/PlistBuddy -c "Print :REVERSED_CLIENT_ID" "$PLIST")
+          INFO=native/ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" "$INFO" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" "$INFO"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0 dict" "$INFO"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$INFO"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $REVERSED" "$INFO"
+          # Put the plist into the Xcode project so it ships inside the app
+          gem install xcodeproj --no-document
+          ruby -e 'require "xcodeproj"; p = Xcodeproj::Project.open("native/ios/App/App.xcodeproj"); t = p.targets.find { |x| x.name == "App" }; g = p.main_group["App"]; unless g.files.any? { |f| f.path == "GoogleService-Info.plist" }; r = g.new_reference("GoogleService-Info.plist"); t.resources_build_phase.add_file_reference(r); end; p.save'
+      - name: Signing
+        script: xcode-project use-profiles
+      - name: Build number
+        script: |
+          cd native/ios/App
+          agvtool new-version -all $(($(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0) + 1))
+      - name: Build the app
+        script: xcode-project build-ipa --workspace "$XCODE_WORKSPACE" --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

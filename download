@@ -12,3 +12,5 @@ package-lock.json
 firestore.rules
 build-www.js
 www
+native
+codemagic.yaml

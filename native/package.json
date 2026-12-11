@@ -1,0 +1,19 @@
+{
+  "name": "mezmur-debter-native",
+  "private": true,
+  "version": "1.0.0",
+  "description": "The App Store and Google Play apps for Mezmur Debter Tewahedo (Capacitor). The website does not use this folder.",
+  "scripts": {
+    "build": "node ../build-www.js native/www && npx cap sync"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
+    "@capacitor/local-notifications": "^7.0.0",
+    "@capacitor-firebase/authentication": "^7.0.0",
+    "firebase": "^11.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
+  }
+}
