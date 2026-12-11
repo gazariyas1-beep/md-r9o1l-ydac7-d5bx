@@ -21,8 +21,8 @@ copies the latest website files in, so new lyrics and fixes go into the next bui
    - Project settings > Add app > iOS, bundle ID `com.mezmurdebter.app`. Download **GoogleService-Info.plist**.
 5. **Codemagic** (codemagic.io):
    - Add the repo as an **Ionic** project and choose **codemagic.yaml**.
-   - Team settings > Integrations > Developer Portal > Connect: paste the API key. Name it exactly `Mezmur Debter ASC`.
-   - Team settings > codemagic.yaml settings > Code signing identities:
+   - Settings (Team settings on a team) > Integrations > Developer Portal > Connect: paste the API key. Name it exactly `Mezmur Debter ASC`.
+   - Settings > codemagic.yaml settings > Code signing identities:
      iOS certificates > Generate certificate (type Apple Distribution), then
      iOS provisioning profiles > Fetch profiles > pick the App Store profile for `com.mezmurdebter.app`.
    - App settings > Environment variables: add `GOOGLE_SERVICE_INFO_PLIST` in a group named `firebase`, marked Secure.
@@ -33,5 +33,8 @@ copies the latest website files in, so new lyrics and fixes go into the next bui
 ## Each release
 
 Codemagic > the app > **Start new build** > workflow "iPhone app to TestFlight".
+
+**Free preview (no Apple account):** Start new build > workflow "iPhone preview (no Apple account)",
+then open the build and press **App Preview** to try the app on a simulated iPhone in your browser.
 About 15 minutes later the build shows up in TestFlight on your iPhone.
 When it works, submit it for review in App Store Connect.

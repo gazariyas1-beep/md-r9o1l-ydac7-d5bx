@@ -1,8 +1,40 @@
-# Builds the iPhone app on Codemagic's Macs and uploads it to TestFlight.
-# Set up once in Codemagic (see the steps in native/README.md):
-#   - Team settings > Integrations > Developer Portal: connect an App Store Connect API key, named "Mezmur Debter ASC"
+# Two builds, both started by hand in Codemagic:
+#   ios-preview     free, runs in the browser (no Apple account)
+#   ios-testflight  real app to TestFlight; set up once (see native/README.md):
+#   - Settings > Integrations > Developer Portal: connect an App Store Connect API key, named "Mezmur Debter ASC"
 #   - Environment variables group "firebase": GOOGLE_SERVICE_INFO_PLIST (secure, the file's contents, base64)
 workflows:
+  # Free: no Apple Developer account needed. Builds a test copy that runs on a simulated
+  # iPhone in your browser (Codemagic > App Preview). Sign-in is left out of this copy.
+  ios-preview:
+    name: iPhone preview (no Apple account)
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    environment:
+      node: 20
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events: []                # builds start only when you press "Start new build"
+    scripts:
+      - name: Install packages (without the sign-in plugin, which needs Firebase files)
+        script: |
+          cd native
+          npm ci || npm install
+          npm uninstall @capacitor-firebase/authentication
+          sed -i '' "/CapacitorFirebaseAuthentication/d" ios/App/Podfile
+      - name: Copy the app files and sync the iPhone project
+        script: |
+          node build-www.js native/www
+          cd native && npx cap sync ios
+      - name: Build for the iPhone simulator
+        script: |
+          xcodebuild -workspace native/ios/App/App.xcworkspace -scheme App \
+            -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build
+    artifacts:
+      - build/sim/Build/Products/Debug-iphonesimulator/*.app
+
   ios-testflight:
     name: iPhone app to TestFlight
     max_build_duration: 60
