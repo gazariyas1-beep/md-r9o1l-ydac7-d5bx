@@ -760,10 +760,14 @@ const share = s => sendShare({ title: s.main, text: s.main + ' · Mezmur Debter 
 
 /* ---------- account: optional sign-in that keeps saved hymns and playlists on every device ----------
    Uses Firebase (set APP_CONFIG.firebase in config.js). With no Firebase settings, none of this shows.
-   The store apps skip it for now: Google's sign-in window does not open inside them. */
+   On the website, Google and Apple open their usual sign-in window, and email gets a sign-in link.
+   In the store apps, the @capacitor-firebase/authentication plugin shows the phone's own Google and
+   Apple sign-in; without that plugin the store apps show no sign-in. */
 const FB = (window.APP_CONFIG && window.APP_CONFIG.firebase) || null;
+const APPLE_ON = !!(window.APP_CONFIG && window.APP_CONFIG.appleSignIn);
 const FB_SDK = 'https://www.gstatic.com/firebasejs/11.0.2/';
-const accountOn = !!(FB && FB.apiKey) && !isNative;
+const FBA = isNative && Cap.Plugins && Cap.Plugins.FirebaseAuthentication;     // native sign-in plugin (store apps)
+const accountOn = !!(FB && FB.apiKey) && (!isNative || !!FBA);
 const acct = { user: null, ready: false, failed: false, loading: null, api: null, auth: null, db: null, unsub: null, timer: null };
 const ID_OK = x => typeof x === 'string' && /^[hv][A-Za-z0-9_-]{1,20}$/.test(x);
 function cleanData(d) {
@@ -792,7 +796,9 @@ function acctStart() {
   acct.loading = (async () => {
     const [app, auth, fs] = await Promise.all(['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map(f => import(FB_SDK + f)));
     const a = app.initializeApp(FB);
-    acct.api = { ...auth, ...fs }; acct.auth = auth.getAuth(a); acct.db = fs.getFirestore(a);
+    acct.api = { ...auth, ...fs }; acct.db = fs.getFirestore(a);
+    // Inside the store apps, getAuth() waits forever for a pop-up helper that cannot load there
+    acct.auth = isNative ? auth.initializeAuth(a, { persistence: auth.indexedDBLocalPersistence }) : auth.getAuth(a);
     auth.onAuthStateChanged(acct.auth, onUser);
     finishEmailLink();
     return true;
@@ -832,14 +838,35 @@ const AUTH_MSG = {
   'auth/too-many-requests': 'Too many tries. Wait a few minutes and try again.',
   'auth/invalid-action-code': 'This sign-in link has expired or was already used. Ask for a new one.',
   'auth/expired-action-code': 'This sign-in link has expired. Ask for a new one.',
-  'auth/unauthorized-domain': 'Sign-in is not set up for this web address yet.'
+  'auth/unauthorized-domain': 'Sign-in is not set up for this web address yet.',
+  'auth/operation-not-allowed': 'This way of signing in is not turned on yet.',
+  'auth/account-exists-with-different-credential': 'You already have an account with this email. Sign in the way you did before.'
 };
+const cancelled = e => ['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled'].includes(e && e.code) || /cancel/i.test((e && (e.message || e.code)) || '');
 const authErr = e => AUTH_MSG[e && e.code] || 'Something went wrong. Please try again.';
-async function signInGoogle() {
+// which: 'google' or 'apple'
+async function signInWith(which) {
   if (!(await acctStart())) { toast('Sign-in is not available right now'); return; }
-  const { GoogleAuthProvider, signInWithPopup } = acct.api;
-  try { await signInWithPopup(acct.auth, new GoogleAuthProvider()); toast('Signed in'); go('#/more'); }
-  catch (e) { if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e.code)) toast(authErr(e)); }
+  const { GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithCredential } = acct.api;
+  try {
+    if (isNative) {
+      // The phone's own sign-in sheet, then the same account is opened in Firebase here
+      if (which === 'apple') {
+        const r = await FBA.signInWithApple({ skipNativeAuth: true });
+        const c = new OAuthProvider('apple.com').credential({ idToken: r.credential && r.credential.idToken, rawNonce: r.credential && r.credential.nonce });
+        await signInWithCredential(acct.auth, c);
+      } else {
+        const r = await FBA.signInWithGoogle({ skipNativeAuth: true });
+        await signInWithCredential(acct.auth, GoogleAuthProvider.credential(r.credential && r.credential.idToken));
+      }
+    } else {
+      let pv;
+      if (which === 'apple') { pv = new OAuthProvider('apple.com'); pv.addScope('email'); pv.addScope('name'); }
+      else pv = new GoogleAuthProvider();
+      await signInWithPopup(acct.auth, pv);
+    }
+    toast('Signed in'); go('#/more');
+  } catch (e) { if (!cancelled(e)) toast(authErr(e)); }
 }
 async function sendEmailLink(email) {
   if (!(await acctStart())) throw { code: 'unavailable' };
@@ -866,7 +893,7 @@ async function finishEmailLink() {
 async function signOutNow() {
   if (!acct.api) return;
   if (acct.unsub) { acct.unsub(); acct.unsub = null; }
-  await acct.api.signOut(acct.auth); store.set('acctUid', ''); toast('Signed out. Your saved hymns stay on this phone.');
+  await acct.api.signOut(acct.auth); if (FBA) FBA.signOut().catch(() => {}); store.set('acctUid', ''); toast('Signed out. Your saved hymns stay on this phone.');
 }
 async function deleteAccount() {
   const u = acct.user; if (!u) return;
@@ -875,6 +902,7 @@ async function deleteAccount() {
     if (acct.unsub) { acct.unsub(); acct.unsub = null; }
     await deleteDoc(doc(acct.db, 'users', u.uid));
     await deleteUser(u);
+    if (FBA) FBA.signOut().catch(() => {});
     store.set('acctUid', ''); toast('Your account was deleted');
   } catch (e) {
     if (e.code === 'auth/requires-recent-login') { await signOutNow(); toast('For your safety, sign in again, then tap Delete account once more'); go('#/login'); }
@@ -882,6 +910,7 @@ async function deleteAccount() {
   }
 }
 const initials = u => ((u.displayName || u.email || '?').trim().split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('') || '?').toUpperCase();
+const A_LOGO = '<svg class="alogo" viewBox="0 0 17 20" aria-hidden="true"><path fill="currentColor" d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9C3.6 4.8 2 5.8 1 7.4c-1.9 3.3-.5 8.2 1.4 10.9.9 1.3 2 2.8 3.4 2.7 1.4-.1 1.9-.9 3.5-.9s2.1.9 3.5.9c1.5 0 2.4-1.3 3.3-2.7 1-1.5 1.5-3 1.5-3.1-.1 0-2.9-1.1-3.5-4.6zM11.5 3c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.2 1.2.1 2.3-.6 3-1.5z"/></svg>';
 const G_LOGO = '<svg class="glogo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
 
 views.login = v => {
@@ -894,12 +923,16 @@ views.login = v => {
     w.append(el('p', 'auth-note', 'You are signed in as ' + (acct.user.email || acct.user.displayName || 'you') + '.'));
     const b = el('a', 'btn primary', 'Go to my account'); b.href = '#/more'; w.append(b); return;
   }
-  if (isInApp) w.append(el('p', 'auth-note', 'To sign in with Google, open this page in Safari or Chrome. You can still sign in with your email below.'));
+  if (isInApp) w.append(el('p', 'auth-note', 'To sign in with Google or Apple, open this page in Safari or Chrome. You can still sign in with your email below.'));
   else {
-    const g = el('button', 'btn gbtn'); g.type = 'button'; g.innerHTML = G_LOGO + '<span>Continue with Google</span>';
-    g.onclick = async () => { g.disabled = true; await signInGoogle(); g.disabled = false; };
+    const pb = (cls, logo, label, which) => { const b = el('button', 'btn ' + cls); b.type = 'button'; b.innerHTML = logo + '<span>' + label + '</span>'; b.onclick = async () => { b.disabled = true; await signInWith(which); b.disabled = false; }; w.append(b); };
+    if (APPLE_ON) pb('abtn', A_LOGO, 'Continue with Apple', 'apple');      // Apple's rules: shown as prominently as Google
+    pb('gbtn', G_LOGO, 'Continue with Google', 'google');
+    if (isNative) {                                      // an emailed link would open the browser, not the app
+      const not = el('button', 'link linkbtn', 'Not now'); not.type = 'button'; not.onclick = () => location.replace(stack.pop() || '#/more'); w.append(not); return;
+    }
     const or = el('div', 'auth-or'); or.append(el('span', '', 'or'));
-    w.append(g, or);
+    w.append(or);
   }
   const box = el('div', 'auth-email');
   const drawForm = () => {

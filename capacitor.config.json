@@ -11,6 +11,13 @@
     },
     "LocalNotifications": {
       "iconColor": "#1B2644"
+    },
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": [
+        "apple.com",
+        "google.com"
+      ]
     }
   }
 }

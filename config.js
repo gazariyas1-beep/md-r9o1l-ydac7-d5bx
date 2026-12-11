@@ -8,5 +8,8 @@
 // Leave it as null and the app shows no sign-in at all.
 self.APP_CONFIG = {
   oneSignalAppId: '',
-  firebase: null
+  firebase: null,
+  // appleSignIn: shows "Continue with Apple". Turn it on once Apple is set up in Firebase.
+  // The App Store requires it in the iPhone app whenever Google sign-in is offered.
+  appleSignIn: false
 };

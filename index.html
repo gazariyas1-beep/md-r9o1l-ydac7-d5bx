@@ -212,6 +212,10 @@ h2.sec a{font-size:.88rem;font-weight:500;color:var(--muted);text-decoration:non
 .auth .btn.primary,.acct .btn.primary{background:var(--accent);color:var(--onacc);border-color:transparent}
 .auth .btn[disabled]{opacity:.6}
 .gbtn .glogo{width:20px;height:20px}
+.auth .btn.abtn{background:#000;color:#fff;border-color:#000;margin-bottom:12px}
+.abtn .alogo{width:17px;height:20px;margin-top:-3px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .auth .btn.abtn{background:#fff;color:#000;border-color:#fff}}
+:root[data-theme="dark"] .auth .btn.abtn{background:#fff;color:#000;border-color:#fff}
 .auth-or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:.85rem;margin:20px 0}
 .auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:var(--line)}
 .auth-email form{display:flex;flex-direction:column;text-align:left}

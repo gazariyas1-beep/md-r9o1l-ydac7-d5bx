@@ -9,3 +9,6 @@ capacitor.config.json
 node_modules
 package.json
 package-lock.json
+firestore.rules
+build-www.js
+www
