@@ -155,6 +155,7 @@ const st = el('style'); st.textContent = '#acct .field{margin-bottom:12px}#acct 
 let step = 'home', err = '', working = false, tick = 0;
 const pending = () => { const p = read(S_PENDING, null); return p && Date.now() - p.at < 3600000 ? p : null; };
 const SAY = {
+  oauth_failed: 'That sign-in didn’t go through. Try again, or use your email.', storage: 'This browser is blocking storage, so sign-in can’t work here.',
   offline: 'You’re offline. Connect to the internet and try again.',
   over_email_send_rate_limit: 'Too many codes were sent just now. Wait a few minutes and try again.',
   over_request_rate_limit: 'Too many tries. Wait a few minutes and try again.',
@@ -174,6 +175,44 @@ const checkCode = (email, code) => run(async () => {
   drop(S_PENDING); note = ''; step = 'home'; working = false; if (document.activeElement) document.activeElement.blur(); draw();
   await sync();
 });
+
+/* ---------- Continue with Apple / Google ---------- */
+const S_OAUTH = 'acctOauth', S_PROV = 'acctProviders', NAMES = { apple: 'Apple', google: 'Google' };
+const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());   // the store apps need their own native sign-in, so the web buttons stay hidden there
+const providers = () => isNative ? [] : (read(S_PROV, null) || []).filter(k => NAMES[k]);
+async function loadProviders() {             // a button appears only once that service is switched on in Supabase
+  if (isNative || session()) return;
+  try {
+    const d = await call('/auth/v1/settings'), on = Object.keys(NAMES).filter(k => d && d.external && d.external[k]);
+    if (!same(on, providers())) { write(S_PROV, on); if (page && !working && !pending() && !typed) draw(); }
+  } catch (e) {}
+}
+const b64 = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const oauth = provider => run(async () => {
+  const v = b64(crypto.getRandomValues(new Uint8Array(48)));      // proof that the answer comes back to the same device that asked
+  const ch = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))));
+  if (!write(S_OAUTH, { v, provider, at: Date.now() })) throw new ApiError(0, 'storage');
+  location.assign(URL_ + '/auth/v1/authorize?' + new URLSearchParams({ provider, redirect_to: location.origin + location.pathname, code_challenge: ch, code_challenge_method: 's256' }));
+  await new Promise(r => setTimeout(r, 8000));                      // the page is leaving; if it never does, the buttons come back
+});
+function oauthReturn() {                     // back from Apple or Google
+  const q = new URLSearchParams(location.search), h = new URLSearchParams(/^#.*error/.test(location.hash) ? location.hash.slice(1) : '');
+  const code = q.get('code'), bad = q.get('error') || h.get('error'), o = read(S_OAUTH, null);
+  if (!code && !bad) return false;
+  if (!o && !bad) return false;
+  drop(S_OAUTH, S_PENDING); history.replaceState(null, '', location.pathname + '#/home');
+  if (session()) return true;
+  openLogin();
+  const name = o && NAMES[o.provider] || 'That service';
+  if (bad || Date.now() - o.at > 900000) { err = bad === 'access_denied' ? 'Sign-in was cancelled.' : name + ' sign-in didn’t work. Try again, or use your email.'; draw(); return true; }
+  run(async () => {
+    try { keep(await call('/auth/v1/token?grant_type=pkce', { method: 'POST', body: { auth_code: code, code_verifier: o.v } })); }
+    catch (e) { if (e.code !== 'offline') e.code = 'oauth_failed'; throw e; }
+    note = ''; step = 'home'; working = false; draw(); await sync();
+  });
+  return true;
+}
+addEventListener('pageshow', e => { if (e.persisted && working && page) { working = false; draw(); } });   // pressed Back on Apple's or Google's page
 const leave = force => run(async () => {
   if (!force && !(await sync())) { step = 'unsaved'; return; }
   const s = session(); if (s) { try { await call('/auth/v1/logout?scope=local', { method: 'POST', token: await token() }); } catch (e) {} }
@@ -213,7 +252,7 @@ let typed = '', page = null, cameFrom = null;
 const S_SEEN = 'acctSeen';
 function openLogin() {
   if (page || session()) return;
-  cameFrom = document.activeElement; err = '';
+  cameFrom = document.activeElement; err = ''; loadProviders();
   page = el('div'); page.id = 'login'; page.setAttribute('role', 'dialog'); page.setAttribute('aria-modal', 'true'); page.setAttribute('aria-labelledby', 'loginTitle');
   document.body.append(page); document.documentElement.classList.add('login-open');
   drawLogin(); page.querySelector('h1').focus({ preventScroll: true });
@@ -245,6 +284,12 @@ function drawLogin() {
   } else {
     lead.textContent = 'Sign in to keep your saved hymns and playlists on every device.';
     Object.assign(i, { type: 'email', inputMode: 'email', autocomplete: 'email', placeholder: 'name@example.com', value: typed }); i.oninput = () => { typed = i.value; };
+    const ps = providers();
+    if (ps.length) {
+      const o = el('div', 'lg-with');
+      ps.forEach(k => { const x = el('button', 'btn ' + k); x.type = 'button'; x.disabled = working; const im = new Image(); im.alt = ''; im.onload = () => x.prepend(im); im.src = 'icons/' + k + '.png'; x.append(el('span', '', 'Continue with ' + NAMES[k])); x.onclick = () => oauth(k); o.append(x); });
+      g.append(o, el('p', 'lg-or', 'or use your email'));
+    }
     const lb = el('label', '', 'Email'); lb.htmlFor = i.id = 'loginEmail'; b.textContent = working ? 'Sending…' : 'Send me a code';
     f.onsubmit = e => { e.preventDefault(); const m = i.value.trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(m)) { err = 'Enter your email address.'; draw(); return; } sendCode(m); };
     f.append(lb, i); oops(); f.append(b);
@@ -274,6 +319,13 @@ const lgCss = el('style'); lgCss.textContent = `
 #login .code{font-size:26px;font-weight:600;letter-spacing:.34em;text-align:center;padding-left:calc(16px + .34em)}
 #login .btn{width:100%;flex:none;height:52px;border-radius:14px;font:inherit;font-weight:600}
 #login .btn.primary,#acct .btn.primary{color:var(--onacc)}
+#login .lg-with{display:grid;gap:10px}
+#login .lg-with .btn{border-color:transparent;gap:10px}#login .lg-with img{width:20px;height:20px;object-fit:contain}
+#login .lg-with .apple{background:#000;color:#fff}#login .lg-with .google{background:#fff;color:#1F1F1F;border-color:#747775}
+:root[data-theme="dark"] #login .lg-with .apple{background:#fff;color:#000}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #login .lg-with .apple{background:#fff;color:#000}}
+#login .lg-or{display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--ink);opacity:.8;font-size:.9rem}
+#login .lg-or::before,#login .lg-or::after{content:"";flex:1;height:1px;background:currentColor;opacity:.3}
 #login .err{margin:0 0 12px;color:#B3261E}
 :root[data-theme="dark"] #login .err{color:#FFB4AB}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #login .err{color:#FFB4AB}}
@@ -294,7 +346,8 @@ function place() {
 }
 function start() {
   const v = document.getElementById('view'); if (!v) return;
-  new MutationObserver(place).observe(v, { childList: true }); place(); sync();
+  new MutationObserver(place).observe(v, { childList: true }); place(); sync(); loadProviders();
+  if (oauthReturn()) return;
   // First time the app is opened: show the sign-in page once. Never on a shared hymn or playlist link, so those open straight away.
   if (!session() && (pending() || !read(S_SEEN, false)) && /^(#\/?(home)?)?$/.test(location.hash)) openLogin();
 }
