@@ -264,40 +264,52 @@ function closeLogin() {
   if (cameFrom && cameFrom.isConnected && cameFrom !== document.body) cameFrom.focus({ preventScroll: true });
   draw();
 }
+// A braided gold ring, after the interlaced "harag" borders of Ge'ez manuscripts
+function braid() {
+  const N = 14, R = 82, A = 5.2, f = n => n.toFixed(1), at = (r, a) => f(100 + r * Math.cos(a)) + ' ' + f(100 + r * Math.sin(a));
+  const strand = ph => { let d = ''; for (let k = 0; k <= 420; k++) { const a = k / 420 * Math.PI * 2; d += (k ? 'L' : 'M') + at(R + A * Math.sin(N * a + ph), a); } return d + 'Z'; };
+  let dots = ''; for (let k = 0; k < N * 2; k++) { const [x, y] = at(R, (k + .5) * Math.PI / N).split(' '); dots += `<circle cx="${x}" cy="${y}" r="1.5"/>`; }
+  return `<svg class="lg-ring" viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="lgGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE9B0"/><stop offset=".45" stop-color="#E0A93B"/><stop offset="1" stop-color="#9C6A17"/></linearGradient></defs><g fill="none" stroke="url(#lgGold)"><circle cx="100" cy="100" r="92.5" stroke-width="1"/><circle cx="100" cy="100" r="71.5" stroke-width="1"/><path d="${strand(0)}" stroke-width="2.3"/><path d="${strand(Math.PI)}" stroke-width="2.3"/></g><g fill="#F2CB74">${dots}</g></svg>`;
+}
 function drawLogin() {
   clearInterval(tick);
-  const p = pending(), box = el('div', 'lg-in'), logo = el('img', 'lg-logo'), h = el('h1', '', p ? 'Check your email' : 'Mezmur Debter Tewahedo'), g = el('div', 'lg-glass');
-  logo.src = 'icons/icon-192.png'; logo.alt = ''; h.id = 'loginTitle'; h.tabIndex = -1;
-  const f = el('form'), i = el('input', 'field'), b = el('button', 'btn primary'); f.noValidate = true; b.type = 'submit'; b.disabled = working;
+  const p = pending(), box = el('div', 'lg-in' + (working ? ' busy' : '')), arch = el('div', 'lg-arch'), seal = el('div', 'lg-seal'), logo = el('img', 'lg-logo');
+  const h = el('h1', '', p ? 'Check your email' : 'Mezmur Debter Tewahedo'), lead = el('p', 'lg-lead'), f = el('form'), i = el('input'); f.noValidate = true;
+  seal.innerHTML = braid(); logo.src = 'icons/icon-192.png'; logo.alt = ''; seal.append(logo); h.id = 'loginTitle'; h.tabIndex = -1;
   const oops = () => { if (err) { const e = el('p', 'err', err); e.setAttribute('role', 'alert'); f.append(e); } };
-  const lead = el('p', 'lg-lead');
+  arch.append(seal, h, lead);
   if (p) {
-    lead.append('We sent a 6-digit code to ', el('b', '', p.email), '. If you don’t see it, look in your spam folder.');
-    i.classList.add('code'); Object.assign(i, { type: 'text', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 12 });
-    const lb = el('label', '', 'Code'); lb.htmlFor = i.id = 'loginCode'; b.textContent = working ? 'Signing in…' : 'Sign in';
-    f.onsubmit = e => { e.preventDefault(); const code = i.value.replace(/\D/g, ''); if (code.length < 6) { err = 'Enter all 6 digits from the email.'; draw(); return; } checkCode(p.email, code); };
-    f.append(lb, i); oops(); f.append(b);
+    lead.append('Enter the 6-digit code we sent to ', el('b', '', p.email));
+    const w = el('div', 'lg-code'), cells = Array.from({ length: 6 }, () => el('span')); let sent = false;
+    Object.assign(i, { type: 'text', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 12, className: 'code', disabled: working }); i.setAttribute('aria-label', '6-digit code');
+    const paint = () => { const v = i.value.replace(/\D/g, '').slice(0, 6); cells.forEach((c, n) => { c.textContent = v[n] || ''; c.className = n === Math.min(v.length, 5) ? 'on' : ''; }); return v; };
+    const go = () => { const v = paint(); if (v.length < 6) { err = 'Enter all 6 digits from the email.'; draw(); return; } if (!sent) { sent = true; checkCode(p.email, v); } };
+    i.oninput = () => { if (paint().length === 6) go(); };
+    f.onsubmit = e => { e.preventDefault(); go(); };
+    w.append(...cells, i); paint(); f.append(w); oops();
     const l = el('div', 'links'), a = el('button', '', 'Change email'), r = el('button'); a.type = r.type = 'button';
     a.onclick = () => { drop(S_PENDING); err = ''; typed = p.email; draw(); }; r.onclick = () => sendCode(p.email);
     const left = () => { const n = Math.ceil((p.at + 60000 - Date.now()) / 1000); r.disabled = working || n > 0; r.textContent = n > 0 ? 'New code in ' + n + 's' : 'Send a new code'; if (n <= 0) clearInterval(tick); };
-    left(); tick = setInterval(left, 1000); l.append(a, r); f.append(l);
+    left(); tick = setInterval(left, 1000);
+    f.append(el('p', 'lg-hint', working ? 'Signing you in…' : 'Not there? Look in your spam folder.')); l.append(a, r); f.append(l);
   } else {
-    lead.textContent = 'Sign in to keep your saved hymns and playlists on every device.';
-    Object.assign(i, { type: 'email', inputMode: 'email', autocomplete: 'email', placeholder: 'name@example.com', value: typed }); i.oninput = () => { typed = i.value; };
+    lead.textContent = 'Keep your saved hymns and playlists on every device.';
     const ps = providers();
     if (ps.length) {
       const o = el('div', 'lg-with');
-      ps.forEach(k => { const x = el('button', 'btn ' + k); x.type = 'button'; x.disabled = working; const im = new Image(); im.alt = ''; im.onload = () => x.prepend(im); im.src = 'icons/' + k + '.png'; x.append(el('span', '', 'Continue with ' + NAMES[k])); x.onclick = () => oauth(k); o.append(x); });
-      g.append(o, el('p', 'lg-or', 'or use your email'));
+      ps.forEach(k => { const x = el('button', 'lg-pill ' + k); x.type = 'button'; x.disabled = working; const im = new Image(); im.alt = ''; im.onload = () => x.prepend(im); im.src = 'icons/' + k + '.png'; x.append(el('span', '', 'Continue with ' + NAMES[k])); x.onclick = () => oauth(k); o.append(x); });
+      arch.append(o, el('p', 'lg-or', 'or'));
     }
-    const lb = el('label', '', 'Email'); lb.htmlFor = i.id = 'loginEmail'; b.textContent = working ? 'Sending…' : 'Send me a code';
+    const w = el('div', 'lg-mail'), b = el('button', 'lg-go'); b.type = 'submit'; b.disabled = working; b.setAttribute('aria-label', 'Send me a code');
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+    Object.assign(i, { type: 'email', inputMode: 'email', autocomplete: 'email', placeholder: 'Your email', value: typed }); i.setAttribute('aria-label', 'Your email'); i.setAttribute('enterkeyhint', 'send'); i.oninput = () => { typed = i.value; };
     f.onsubmit = e => { e.preventDefault(); const m = i.value.trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(m)) { err = 'Enter your email address.'; draw(); return; } sendCode(m); };
-    f.append(lb, i); oops(); f.append(b);
+    w.append(i, b); f.append(w); oops(); f.append(el('p', 'lg-hint', working ? 'One moment…' : 'We’ll email you a 6-digit code. No password.'));
   }
-  g.append(f);
+  arch.append(f);
   const skip = el('button', 'lg-skip', 'Continue without an account'); skip.type = 'button'; skip.onclick = closeLogin;
   const legal = el('p', 'lg-legal', 'Accounts are for people 13 and older. '), pr = el('a', '', 'Privacy policy'); pr.href = 'privacy.html'; pr.target = '_blank'; pr.rel = 'noopener'; legal.append(pr);
-  box.append(logo, h, lead, g, skip, legal); page.replaceChildren(box);
+  box.append(arch, skip, legal); page.replaceChildren(box);
   if (p && !working) i.focus({ preventScroll: true }); else if (err) i.focus();
 }
 document.addEventListener('keydown', e => { if (!page) return; if (e.key === 'Escape') closeLogin(); });
@@ -305,36 +317,54 @@ addEventListener('hashchange', closeLogin);
 const lgCss = el('style'); lgCss.textContent = `
 .login-open #bar,.login-open #scroll,.login-open #tabs,.login-open #pinbar{visibility:hidden!important}
 .login-open #tabs *,.login-open #scroll *{visibility:hidden!important}
-.login-open body::after{display:none}
-#login{position:fixed;inset:0;z-index:70;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;padding:calc(24px + env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
-#login .lg-in{width:100%;max-width:400px;margin:auto;text-align:center}
-#login .lg-logo{width:104px;height:104px;border-radius:26px;display:block;margin:0 auto 20px;box-shadow:var(--glass-sh)}
-#login h1{margin:0 0 8px;font-size:1.6rem;line-height:1.2;font-weight:600;letter-spacing:-.01em;outline:none;text-wrap:balance}
-#login .lg-lead{margin:0 auto 24px;max-width:32ch;color:var(--ink);opacity:.86;text-wrap:pretty;overflow-wrap:anywhere}
-#login .lg-glass{text-align:left;padding:20px;border-radius:28px;background:var(--glass-bg);border:1px solid var(--glass-bd);box-shadow:inset 0 1px 0 var(--glass-hi),var(--glass-sh);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6)}
-#login label{display:block;margin:0 0 8px;font-weight:600}
-#login .field{height:52px;margin:0 0 12px;border-radius:14px;background:var(--glass-cell);border-color:var(--glass-bd)}
-#login .field::placeholder{color:var(--muted);opacity:1}
-#login .field:focus{outline:2px solid var(--accent);outline-offset:1px}
-#login .code{font-size:26px;font-weight:600;letter-spacing:.34em;text-align:center;padding-left:calc(16px + .34em)}
-#login .btn{width:100%;flex:none;height:52px;border-radius:14px;font:inherit;font-weight:600}
-#login .btn.primary,#acct .btn.primary{color:var(--onacc)}
+.login-open body::after,.login-open #toast{display:none}
+#login{--gold:#8A5A12;--foil:linear-gradient(135deg,#FFE7A8,#E0A93B 48%,#B97F1E);position:fixed;inset:0;z-index:70;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;padding:calc(20px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+:root[data-theme="dark"] #login{--gold:#F0C871}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #login{--gold:#F0C871}}
+#login *{box-sizing:border-box}
+#login .lg-in{width:100%;max-width:380px;margin:auto;text-align:center}
+#login .lg-arch{position:relative;padding:30px 24px 24px;border-radius:190px 190px 36px 36px;background:var(--glass-bg);box-shadow:inset 0 1px 0 var(--glass-hi),var(--glass-sh);-webkit-backdrop-filter:blur(24px) saturate(1.7);backdrop-filter:blur(24px) saturate(1.7)}
+#login .lg-arch::before,#login .lg-arch::after{content:"";position:absolute;pointer-events:none;border-radius:inherit;inset:0;padding:1.5px;background:linear-gradient(165deg,#FFE9B0,#E0A93B 30%,rgba(224,169,59,.18) 62%,#E0A93B);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+#login .lg-arch::after{inset:7px;padding:1px;border-radius:183px 183px 29px 29px;opacity:.42}
+#login .lg-seal{position:relative;width:158px;height:158px;margin:0 auto 14px}
+#login .lg-ring{position:absolute;inset:0;width:100%;height:100%;animation:lgTurn 90s linear infinite}
+#login .busy .lg-ring{animation-duration:5s}
+@keyframes lgTurn{to{transform:rotate(360deg)}}
+#login .lg-logo{position:absolute;inset:25px;width:108px;height:108px;border-radius:50%;object-fit:cover}
+#login h1{margin:0 0 6px;font:600 1.42rem/1.25 var(--geez);outline:none;text-wrap:balance}
+#login .lg-lead{margin:0 auto 20px;max-width:30ch;font-size:.95rem;text-wrap:balance;overflow-wrap:anywhere}
 #login .lg-with{display:grid;gap:10px}
-#login .lg-with .btn{border-color:transparent;gap:10px}#login .lg-with img{width:20px;height:20px;object-fit:contain}
-#login .lg-with .apple{background:#000;color:#fff}#login .lg-with .google{background:#fff;color:#1F1F1F;border-color:#747775}
-:root[data-theme="dark"] #login .lg-with .apple{background:#fff;color:#000}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #login .lg-with .apple{background:#fff;color:#000}}
-#login .lg-or{display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--ink);opacity:.8;font-size:.9rem}
-#login .lg-or::before,#login .lg-or::after{content:"";flex:1;height:1px;background:currentColor;opacity:.3}
-#login .err{margin:0 0 12px;color:#B3261E}
-:root[data-theme="dark"] #login .err{color:#FFB4AB}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #login .err{color:#FFB4AB}}
-#login .links{display:flex;justify-content:space-between;gap:12px;margin:8px 0 -10px}
+#login .lg-pill{display:flex;align-items:center;justify-content:center;gap:10px;height:52px;border-radius:26px;border:1px solid #747775;background:#fff;color:#1F1F1F;font:inherit;font-weight:600;transition:transform .15s}
+#login .lg-pill.apple{background:#000;color:#fff;border-color:#000}
+#login .lg-pill img{width:20px;height:20px;object-fit:contain}
+#login .lg-pill:active,#login .lg-go:active{transform:scale(.97)}
+#login .lg-or{display:flex;align-items:center;gap:12px;margin:12px 8px;font-size:.9rem}
+#login .lg-or::before,#login .lg-or::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
+#login .lg-or::after{transform:scaleX(-1)}
+#login .lg-mail{display:flex;align-items:center;height:54px;border-radius:27px;padding:0 5px 0 20px;background:var(--glass-cell);border:1px solid var(--glass-bd);transition:border-color .2s,box-shadow .2s}
+#login .lg-mail:focus-within{border-color:var(--gold);box-shadow:0 0 0 3px rgba(224,169,59,.28)}
+#login .lg-mail input{flex:1;min-width:0;height:100%;border:0;background:none;outline:none;color:var(--ink);font:inherit;font-size:16px;padding:0;-webkit-appearance:none;appearance:none}
+#login .lg-mail input::placeholder{color:var(--ink);opacity:.7}
+#login .lg-go{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--foil);display:grid;place-items:center;transition:transform .15s}
+#login .lg-go svg{width:22px;height:22px;fill:none;stroke:#1B2644;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#login .lg-code{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+#login .lg-code span{height:56px;border-radius:14px;background:var(--glass-cell);border:1px solid var(--glass-bd);display:grid;place-items:center;font-size:1.5rem;font-weight:600}
+#login .lg-code:focus-within .on{border-color:var(--gold);box-shadow:0 0 0 3px rgba(224,169,59,.28)}
+#login .lg-code input{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;background:none;color:transparent;caret-color:transparent;outline:none;font-size:16px;letter-spacing:2em}
+#login button[disabled]{opacity:.55}
+#login .lg-hint{margin:10px 0 0;font-size:.85rem;color:var(--ink);opacity:.82}
+#login .err{margin:10px 0 0;font-size:.92rem;font-weight:500;color:#9B1C14}
+:root[data-theme="dark"] #login .err{color:#FFC2BA}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #login .err{color:#FFC2BA}}
+#login .links{display:flex;justify-content:space-between;gap:12px;margin:4px 0 -10px}
 #login .links button,#login .lg-skip{background:none;border:0;color:var(--ink);font:inherit;font-weight:600;min-height:44px;padding:0 4px}
-#login .links button[disabled]{color:var(--muted);font-weight:400}
-#login .lg-skip{margin-top:16px;padding:0 16px}
-#login .lg-legal{margin:8px 0 0;font-size:.82rem;color:var(--ink);opacity:.78}#login .lg-legal a{color:inherit}
-@media (max-height:620px){#login .lg-logo{width:64px;height:64px;border-radius:16px;margin-bottom:12px}#login .lg-lead{margin-bottom:16px}}`;
+#login .links button{font-size:.92rem}#login .links button[disabled]{font-weight:400}
+#login .lg-skip{margin-top:10px;padding:0 16px}
+#login .lg-legal{margin:0;font-size:.8rem;color:var(--ink);opacity:.8}#login .lg-legal a{color:inherit}
+#login button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#acct .btn.primary{color:var(--onacc)}
+@media (max-height:700px){#login .lg-arch{padding-top:20px}#login .lg-seal{width:124px;height:124px;margin-bottom:8px}#login .lg-logo{inset:20px;width:84px;height:84px}#login .lg-lead{margin-bottom:14px}}
+@media (prefers-reduced-motion:reduce){#login .lg-ring{animation:none}}`;
 document.head.append(lgCss);
 function draw() { const c = document.getElementById('acct'); if (c) fill(c); if (page) { if (session()) closeLogin(); else drawLogin(); } }
 function place() {
