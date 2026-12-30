@@ -4,6 +4,19 @@
   if (typeof LYRICS === 'undefined') return;
   const add = {
 
+    // Gebriel the Angel || ገብርኤል በሰማይ  (youtu.be/lXLb890DwTs)
+    'vlXLb890DwTs': [
+      '*ገብርኤል በሰማይ ኤልሳቤጥ በምድር\nይመሰክራሉ ድንግል ያንቺን ክብር',
+      '*Gebriel the angel Elizabeth your kin\nthey both bear witness to your glory O Virgin',
+      'When the angel told you “behold you shall conceive”\nYou replied “let it be” and gave mankind relief\nHaving heard from Gabriel all the angels above\nHonor the dwelling place of the Lamb with great love\nWe also honor you, call you the Blessed One\nTaking after the praise of the prince of Rama',
+      'Your roots are in the earth your branches in heaven\nPurest pot made of gold filled  with divine fortune\nWe have eaten and drank of the fruit of your womb\nIn Ephrata we heard,  in the wild we found\nthe once hidden manna, we have partaken of\nTherefore with the elect we call you blessed one',
+      'A conception that made an unborn child leap\nA pillar of fire planted in you truly\nHumble city of God house of the bread of Life\nO How wondrous is your glory Mother of light\nWe also honor you, call you the blessed one\nTaking after the praise of saint elizabeth',
+      'When they saw the newborn lying in the manger\nMan and angel alike praised their lord and maker\nBy your Son was destroyed the wall of enmity\nadam’s race was restored through you the second eve\nIn true humility we bow down before you\nFor to proclaim your glory is our glory too',
+      'When the angel told you “behold you shall conceive”\nYou replied “let it be” and gave mankind relief\nHaving heard from Gabriel all the angels above\nHonor the dwelling place of the Lamb with great love\nብፅዕት እንላለን እኛም አደግድገን\nየራማውን ልዑል አብነት አድርገን',
+      '*ገብርኤል በሰማይ ኤልሳቤጥ በምድር\nይመሰክራሉ ድንግል ያንቺን ክብር',
+      '*Gebriel the angel Elizabeth your kin\nthey both bear witness to your glory O Virgin'
+    ],
+
     // Believing in You we rise || አምነን ተነሥተናል  (youtu.be/XSLgu_W5cD4)
     'vXSLgu_W5cD4': [
       '*አምነን ተነሥተናል ስምኽን ይዘን\nፍቅርኽን ማዳንኽን ተስፋ እያደረግን\nአብረኸን ስትወጣ እናሸንፋለን\nቀኝኽ ስትረዳን ምድርን እንወርሳለን',
