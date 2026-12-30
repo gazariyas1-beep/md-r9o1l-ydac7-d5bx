@@ -151,7 +151,7 @@ addEventListener('hashchange', () => { if (waiting) setTimeout(() => { if (waiti
 /* ---------- the Account card on the More page ---------- */
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const btn = (label, cls, fn) => { const b = el('button', 'btn ' + (cls || ''), label); b.type = 'button'; b.onclick = fn; return b; };
-const st = el('style'); st.textContent = '#acct .field{margin-bottom:12px}#acct .btn{width:100%;flex:none}#acct .dlg-actions{margin-top:12px}#acct .dlg-actions .btn{flex:1;width:auto}#acct .who{color:var(--ink);font-weight:600;overflow-wrap:anywhere}#acct .code{letter-spacing:.3em;text-align:center;font-size:20px}#acct .err{color:#D6453D;margin:0 0 12px}:root[data-theme="dark"] #acct .err{color:#FF8A80}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #acct .err{color:#FF8A80}}#acct .links{display:flex;justify-content:space-between;gap:12px;margin-top:8px}#acct .links button{background:none;border:0;color:var(--accent);font:inherit;font-weight:600;min-height:44px;padding:0}#acct .links button[disabled]{color:var(--muted);font-weight:400}'; document.head.append(st);
+const st = el('style'); st.textContent = '#acct .field{margin-bottom:12px}#acct .btn{width:100%;flex:none}#acct .dlg-actions{margin-top:12px}#acct .dlg-actions .btn{flex:1;width:auto}#acct .who{color:var(--ink);font-weight:600;overflow-wrap:anywhere}#acct .err{color:#D6453D;margin:0 0 12px}:root[data-theme="dark"] #acct .err{color:#FF8A80}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #acct .err{color:#FF8A80}}#acct .links{display:flex;justify-content:space-between;gap:12px;margin-top:8px}#acct .links button{background:none;border:0;color:var(--accent);font:inherit;font-weight:600;min-height:44px;padding:0}'; document.head.append(st);
 let step = 'home', err = '', working = false, tick = 0;
 const pending = () => { const p = read(S_PENDING, null); return p && Date.now() - p.at < 3600000 ? p : null; };
 const SAY = {
@@ -188,8 +188,8 @@ function ask(c, text, yes, danger, fn) {
   a.append(btn('Cancel', '', () => { step = 'home'; err = ''; draw(); }), btn(yes, danger ? 'danger' : 'primary', fn)); c.append(a);
 }
 function fill(c) {
-  clearInterval(tick); c.replaceChildren(el('h3', '', 'Account'));
-  const s = session(), p = pending();
+  c.replaceChildren(el('h3', '', 'Account'));
+  const s = session();
   if (note && !s) c.append(el('p', '', note));
   const oops = () => { if (err) { const e = el('p', 'err', err); e.setAttribute('role', 'alert'); c.append(e); } };
   if (s) {
@@ -201,27 +201,90 @@ function fill(c) {
       const l = el('div', 'links'), a = el('button', '', 'Sign out'), d = el('button', '', 'Delete account'); a.type = d.type = 'button';
       a.onclick = () => { step = 'out'; draw(); }; d.onclick = () => { step = 'del'; draw(); }; l.append(a, d); c.append(l);
     }
-  } else if (p) {
-    c.append(el('p', '', 'We sent a code to ' + p.email + '. It can take a minute; check your spam folder too.')); oops();
-    const f = el('form'), i = el('input', 'field code'); Object.assign(i, { type: 'text', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 12, placeholder: '••••••' }); i.setAttribute('aria-label', 'Code from the email');
-    const b = el('button', 'btn primary', working ? 'Checking…' : 'Sign in'); b.type = 'submit'; b.disabled = working;
-    f.noValidate = true; f.onsubmit = e => { e.preventDefault(); const code = i.value.replace(/\D/g, ''); if (code.length < 6) { err = 'Enter the whole code from the email.'; draw(); return; } checkCode(p.email, code); };
-    f.append(i, b); c.append(f);
-    const l = el('div', 'links'), a = el('button', '', 'Use another email'), r = el('button'); a.type = r.type = 'button';
-    a.onclick = () => { drop(S_PENDING); err = ''; draw(); }; r.onclick = () => sendCode(p.email);
-    const left = () => { const n = Math.ceil((p.at + 60000 - Date.now()) / 1000); r.disabled = working || n > 0; r.textContent = n > 0 ? 'New code in ' + n + 's' : 'Send a new code'; if (n <= 0) clearInterval(tick); };
-    left(); tick = setInterval(left, 1000); l.append(a, r); c.append(l);
   } else {
-    c.append(el('p', '', 'Sign in to keep your saved hymns and playlists on all your devices. You don’t need an account to use the app.')); oops();
-    const f = el('form'), i = el('input', 'field'); Object.assign(i, { type: 'email', inputMode: 'email', autocomplete: 'email', placeholder: 'Your email', value: typed }); i.setAttribute('aria-label', 'Your email'); i.oninput = () => { typed = i.value; };
-    const b = el('button', 'btn primary', working ? 'Sending…' : 'Send me a code'); b.type = 'submit'; b.disabled = working;
-    f.noValidate = true; f.onsubmit = e => { e.preventDefault(); const m = i.value.trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(m)) { err = 'Enter your email address.'; draw(); return; } sendCode(m); };
-    f.append(i, b); c.append(f);
+    if (!note) c.append(el('p', '', 'Sign in to keep your saved hymns and playlists on all your devices.'));
+    c.append(btn('Sign in', 'primary', openLogin));
   }
   c.querySelectorAll('.dlg-actions button').forEach(b => { b.disabled = working; });
 }
-let typed = '';
-function draw() { const c = document.getElementById('acct'); if (c) fill(c); }
+
+/* ---------- the full-screen sign-in page (same artwork background as Home, on glass) ---------- */
+let typed = '', page = null, cameFrom = null;
+const S_SEEN = 'acctSeen';
+function openLogin() {
+  if (page || session()) return;
+  cameFrom = document.activeElement; err = '';
+  page = el('div'); page.id = 'login'; page.setAttribute('role', 'dialog'); page.setAttribute('aria-modal', 'true'); page.setAttribute('aria-labelledby', 'loginTitle');
+  document.body.append(page); document.documentElement.classList.add('login-open');
+  drawLogin(); page.querySelector('h1').focus({ preventScroll: true });
+}
+function closeLogin() {
+  if (!page) return;
+  clearInterval(tick); page.remove(); page = null; write(S_SEEN, true); err = '';
+  document.documentElement.classList.remove('login-open');
+  if (cameFrom && cameFrom.isConnected && cameFrom !== document.body) cameFrom.focus({ preventScroll: true });
+  draw();
+}
+function drawLogin() {
+  clearInterval(tick);
+  const p = pending(), box = el('div', 'lg-in'), logo = el('img', 'lg-logo'), h = el('h1', '', p ? 'Check your email' : 'Mezmur Debter Tewahedo'), g = el('div', 'lg-glass');
+  logo.src = 'icons/icon-192.png'; logo.alt = ''; h.id = 'loginTitle'; h.tabIndex = -1;
+  const f = el('form'), i = el('input', 'field'), b = el('button', 'btn primary'); f.noValidate = true; b.type = 'submit'; b.disabled = working;
+  const oops = () => { if (err) { const e = el('p', 'err', err); e.setAttribute('role', 'alert'); f.append(e); } };
+  const lead = el('p', 'lg-lead');
+  if (p) {
+    lead.append('We sent a 6-digit code to ', el('b', '', p.email), '. If you don’t see it, look in your spam folder.');
+    i.classList.add('code'); Object.assign(i, { type: 'text', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 12 });
+    const lb = el('label', '', 'Code'); lb.htmlFor = i.id = 'loginCode'; b.textContent = working ? 'Signing in…' : 'Sign in';
+    f.onsubmit = e => { e.preventDefault(); const code = i.value.replace(/\D/g, ''); if (code.length < 6) { err = 'Enter all 6 digits from the email.'; draw(); return; } checkCode(p.email, code); };
+    f.append(lb, i); oops(); f.append(b);
+    const l = el('div', 'links'), a = el('button', '', 'Change email'), r = el('button'); a.type = r.type = 'button';
+    a.onclick = () => { drop(S_PENDING); err = ''; typed = p.email; draw(); }; r.onclick = () => sendCode(p.email);
+    const left = () => { const n = Math.ceil((p.at + 60000 - Date.now()) / 1000); r.disabled = working || n > 0; r.textContent = n > 0 ? 'New code in ' + n + 's' : 'Send a new code'; if (n <= 0) clearInterval(tick); };
+    left(); tick = setInterval(left, 1000); l.append(a, r); f.append(l);
+  } else {
+    lead.textContent = 'Sign in to keep your saved hymns and playlists on every device.';
+    Object.assign(i, { type: 'email', inputMode: 'email', autocomplete: 'email', placeholder: 'name@example.com', value: typed }); i.oninput = () => { typed = i.value; };
+    const lb = el('label', '', 'Email'); lb.htmlFor = i.id = 'loginEmail'; b.textContent = working ? 'Sending…' : 'Send me a code';
+    f.onsubmit = e => { e.preventDefault(); const m = i.value.trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(m)) { err = 'Enter your email address.'; draw(); return; } sendCode(m); };
+    f.append(lb, i); oops(); f.append(b);
+  }
+  g.append(f);
+  const skip = el('button', 'lg-skip', 'Continue without an account'); skip.type = 'button'; skip.onclick = closeLogin;
+  const legal = el('p', 'lg-legal', 'Accounts are for people 13 and older. '), pr = el('a', '', 'Privacy policy'); pr.href = 'privacy.html'; pr.target = '_blank'; pr.rel = 'noopener'; legal.append(pr);
+  box.append(logo, h, lead, g, skip, legal); page.replaceChildren(box);
+  if (p && !working) i.focus({ preventScroll: true }); else if (err) i.focus();
+}
+document.addEventListener('keydown', e => { if (!page) return; if (e.key === 'Escape') closeLogin(); });
+addEventListener('hashchange', closeLogin);
+const lgCss = el('style'); lgCss.textContent = `
+.login-open #bar,.login-open #scroll,.login-open #tabs,.login-open #pinbar{visibility:hidden!important}
+.login-open #tabs *,.login-open #scroll *{visibility:hidden!important}
+.login-open body::after{display:none}
+#login{position:fixed;inset:0;z-index:70;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;padding:calc(24px + env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+#login .lg-in{width:100%;max-width:400px;margin:auto;text-align:center}
+#login .lg-logo{width:104px;height:104px;border-radius:26px;display:block;margin:0 auto 20px;box-shadow:var(--glass-sh)}
+#login h1{margin:0 0 8px;font-size:1.6rem;line-height:1.2;font-weight:600;letter-spacing:-.01em;outline:none;text-wrap:balance}
+#login .lg-lead{margin:0 auto 24px;max-width:32ch;color:var(--ink);opacity:.86;text-wrap:pretty;overflow-wrap:anywhere}
+#login .lg-glass{text-align:left;padding:20px;border-radius:28px;background:var(--glass-bg);border:1px solid var(--glass-bd);box-shadow:inset 0 1px 0 var(--glass-hi),var(--glass-sh);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6)}
+#login label{display:block;margin:0 0 8px;font-weight:600}
+#login .field{height:52px;margin:0 0 12px;border-radius:14px;background:var(--glass-cell);border-color:var(--glass-bd)}
+#login .field::placeholder{color:var(--muted);opacity:1}
+#login .field:focus{outline:2px solid var(--accent);outline-offset:1px}
+#login .code{font-size:26px;font-weight:600;letter-spacing:.34em;text-align:center;padding-left:calc(16px + .34em)}
+#login .btn{width:100%;flex:none;height:52px;border-radius:14px;font:inherit;font-weight:600}
+#login .btn.primary,#acct .btn.primary{color:var(--onacc)}
+#login .err{margin:0 0 12px;color:#B3261E}
+:root[data-theme="dark"] #login .err{color:#FFB4AB}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #login .err{color:#FFB4AB}}
+#login .links{display:flex;justify-content:space-between;gap:12px;margin:8px 0 -10px}
+#login .links button,#login .lg-skip{background:none;border:0;color:var(--ink);font:inherit;font-weight:600;min-height:44px;padding:0 4px}
+#login .links button[disabled]{color:var(--muted);font-weight:400}
+#login .lg-skip{margin-top:16px;padding:0 16px}
+#login .lg-legal{margin:8px 0 0;font-size:.82rem;color:var(--ink);opacity:.78}#login .lg-legal a{color:inherit}
+@media (max-height:620px){#login .lg-logo{width:64px;height:64px;border-radius:16px;margin-bottom:12px}#login .lg-lead{margin-bottom:16px}}`;
+document.head.append(lgCss);
+function draw() { const c = document.getElementById('acct'); if (c) fill(c); if (page) { if (session()) closeLogin(); else drawLogin(); } }
 function place() {
   const v = document.getElementById('view'); if (!v || !/^#\/more\b/.test(location.hash) || document.getElementById('acct')) return;
   const first = v.querySelector('.group'); if (!first) return;
@@ -232,6 +295,8 @@ function place() {
 function start() {
   const v = document.getElementById('view'); if (!v) return;
   new MutationObserver(place).observe(v, { childList: true }); place(); sync();
+  // First time the app is opened: show the sign-in page once. Never on a shared hymn or playlist link, so those open straight away.
+  if (!session() && (pending() || !read(S_SEEN, false)) && /^(#\/?(home)?)?$/.test(location.hash)) openLogin();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
