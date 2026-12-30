@@ -6,8 +6,8 @@ self.APP_CONFIG = {
 
   // Optional sign-in (Supabase). While these are empty, the app shows no sign-in at all.
   // Both values are safe to be public. NEVER put the "secret" or "service_role" key here.
-  supabaseUrl: '',   // looks like https://abcdefgh.supabase.co
-  supabaseKey: ''    // the PUBLISHABLE key, starts with sb_publishable_
+  supabaseUrl: 'https://awcsffoircmpskbovtvr.supabase.co',   // looks like https://abcdefgh.supabase.co
+  supabaseKey: 'sb_publishable_b_KK4yjJuTfors4jxPgTcQ_DEu7iiPZ'    // the PUBLISHABLE key, starts with sb_publishable_
 };
 
 // Load the sign-in feature (only on the page, not in the service worker, and only once it is set up)
